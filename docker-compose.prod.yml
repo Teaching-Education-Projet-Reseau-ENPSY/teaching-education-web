@@ -1,0 +1,32 @@
+services:
+  web:
+    image: "${APP_IMAGE:-teaching-education-web:local}"
+    container_name: "${CONTAINER_NAME:-teaching-education-web}"
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HOSTNAME: 0.0.0.0
+      PORT: 3000
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.teaching-education-web-web.rule=Host(`${APP_HOST:-teaching-education.yowyob.com}`)"
+      - "traefik.http.routers.teaching-education-web-web.entrypoints=websecure"
+      - "traefik.http.routers.teaching-education-web-web.tls=true"
+      - "traefik.http.routers.teaching-education-web-web.tls.certresolver=letsencrypt"
+      - "traefik.http.services.teaching-education-web-web.loadbalancer.server.port=3000"
+      - "traefik.docker.network=yowyob"
+    networks:
+      - yowyob
+
+networks:
+  yowyob:
+    external: true
+    name: yowyob
