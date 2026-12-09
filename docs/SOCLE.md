@@ -68,8 +68,27 @@ dans `X-Institution-Id`.
 
 Variable d'environnement : `TE_API_URL` (adresse de l'API vue par le serveur Next).
 
+## Tests
+
+| Commande | Quoi | Où |
+|---|---|---|
+| `npm test` | Tests unitaires (Vitest) : règles pures, sans navigateur | `tests/unit/` |
+| `npm run test:e2e` | Parcours dans un vrai navigateur (Playwright), sur l'application construite | `tests/e2e/` |
+
+Les tests de bout en bout démarrent un **faux Kernel** et une **fausse API**
+(`tests/e2e/faux-services.mjs`). Le faux Kernel refuse tout corps de requête non conforme au
+contrat du Kernel (`tests/e2e/contrat-kernel-auth.json`) : un écart fait échouer le test. Pour
+mettre ce contrat à jour : `node tests/e2e/extraire-contrat-kernel.mjs`.
+
+Navigateur : `npx playwright install chromium` une fois, ou le Chrome de la machine avec
+`PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`.
+
+Pour une règle testable, placez-la dans un module pur (sans `"use server"` ni appel réseau),
+comme `features/comptes/regles.ts` ou `session/renouvellement.ts`.
+
 ## Vérifier avant une pull request
 
 ```bash
-npm run typecheck && npm run lint && npm run build
+npm run typecheck && npm run lint && npm test && npm run build
+npm run test:e2e
 ```

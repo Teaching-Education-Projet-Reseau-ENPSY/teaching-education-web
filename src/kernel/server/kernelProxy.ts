@@ -39,7 +39,7 @@ function kernelBaseUrl(): string {
  */
 const DEFAULT_ALLOWED_PATH_PREFIXES = "api/files/,api/notifications/";
 
-function allowedPathPrefixes(): string[] {
+export function allowedPathPrefixes(): string[] {
   return (process.env.KERNEL_ALLOWED_PATH_PREFIXES || DEFAULT_ALLOWED_PATH_PREFIXES)
     .split(",")
     .map(prefix => prefix.trim().replace(/^\//, ""))
@@ -47,9 +47,8 @@ function allowedPathPrefixes(): string[] {
 }
 
 /** Bloque la traversée de chemin et tout endpoint hors périmètre déclaré. */
-function isPathAllowed(suffix: string): boolean {
+export function isPathAllowed(suffix: string, prefixes: string[] = allowedPathPrefixes()): boolean {
   if (suffix.includes("..")) return false;
-  const prefixes = allowedPathPrefixes();
   // Liste vide (variable mal renseignée) : on refuse tout plutôt que de tout ouvrir.
   if (prefixes.length === 0) return false;
   return prefixes.some(prefix => suffix === prefix.replace(/\/$/, "") || suffix.startsWith(prefix));

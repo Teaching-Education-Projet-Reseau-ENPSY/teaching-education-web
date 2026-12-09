@@ -2,13 +2,13 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { appelKernelServeur, ErreurKernel } from "@/kernel/server/kernelServeur";
+import { erreurInscription, erreurReinitialisation, libelleCompte, MOT_DE_PASSE_MIN } from "./regles";
 
 /*
  * CU01 (créer un compte public, vérifier l'e-mail) et réinitialisation du mot de passe (CU53, 3a).
  * Toutes les actions passent par le core AUTH du Kernel, côté serveur.
  */
 
-const MOT_DE_PASSE_MIN = 8;
 const Email = z.email();
 
 // ---------------------------------------------------------------- Inscription (CU01)
@@ -52,10 +52,7 @@ export async function inscrire(_etat: EtatInscription, f: FormData): Promise<Eta
       schema: ReponseInscription
     });
   } catch (e) {
-    if (!(e instanceof ErreurKernel)) return erreur("indisponible");
-    if (e.status === 409 || /exist|already|déjà|utilis/i.test(`${e.code} ${e.message}`)) return erreur("emailUtilise");
-    if (e.status >= 400 && e.status < 500) return erreur("refuse");
-    return erreur("indisponible");
+    return erreur(erreurInscription(e));
   }
 
   // Si le Kernel ouvre une session à l'inscription, on demande explicitement l'e-mail de
@@ -141,7 +138,7 @@ export async function demanderReinitialisation(_etat: EtatOubli, f: FormData): P
   return {
     statut: "choix",
     selectionToken: r.selectionToken,
-    comptes: comptes.map(c => ({ contextId: c.contextId, libelle: [c.username, c.email].filter(Boolean).filter((v, i, t) => t.indexOf(v) === i).join(" · ") || c.contextId }))
+    comptes: comptes.map(c => ({ contextId: c.contextId, libelle: libelleCompte(c) }))
   };
 }
 
@@ -159,9 +156,6 @@ export async function reinitialiser(_etat: EtatReinitialisation, f: FormData): P
     await appelKernelServeur("/api/auth/reset-password", { corps: { resetToken: jeton, newPassword: motDePasse }, schema: z.unknown() });
     return { statut: "fait" };
   } catch (e) {
-    if (!(e instanceof ErreurKernel) || e.status >= 500) return { statut: "indisponible" };
-    // 400 sans mention du jeton : c'est le mot de passe qui est refusé (politique du Kernel).
-    if (e.status === 400 && !/token|jeton|expir/i.test(`${e.code} ${e.message}`)) return { statut: "refuse" };
-    return { statut: "expire" };
+    return { statut: erreurReinitialisation(e) };
   }
 }

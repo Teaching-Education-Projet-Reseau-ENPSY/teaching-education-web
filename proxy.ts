@@ -1,9 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { COOKIE_ACCES, COOKIE_INSTITUTION, COOKIE_RENOUVELLEMENT, MARGE_RENOUVELLEMENT_S, optionsCookie } from "@/session/cookies";
-import { expirationJeton, renouvellementKernel } from "@/session/jetons";
-
-/** Espaces réservés à un utilisateur connecté (les droits fins restent vérifiés par l'API). */
-const ESPACES_PRIVES = ["/campus", "/institution", "/choix-campus", "/compte"];
+import { COOKIE_ACCES, COOKIE_INSTITUTION, COOKIE_RENOUVELLEMENT, optionsCookie } from "@/session/cookies";
+import { renouvellementKernel } from "@/session/jetons";
+import { doitRenouveler, estChargementPage, estEspacePrive } from "@/session/renouvellement";
 
 /**
  * Avant chaque page et chaque appel relayé :
@@ -17,31 +15,23 @@ export async function proxy(requete: NextRequest) {
   let aEffacer = false;
 
   const chemin = requete.nextUrl.pathname;
-  // Seul le chargement complet d'une page anticipe le renouvellement. Les requêtes qui partent en
-  // parallèle (appels /api/..., navigations et préchargements RSC) ne renouvellent qu'un jeton
-  // vraiment expiré, et leur échec ne ferme pas la session : une requête voisine a pu renouveler
-  // juste avant avec le même jeton de renouvellement.
-  // Next retire les en-têtes RSC avant le proxy ; Sec-Fetch-Dest, posé par le navigateur, vaut
-  // « document » uniquement pour un chargement de page.
-  const chargementPage = requete.headers.get("sec-fetch-dest") === "document";
-  const marge = chargementPage ? MARGE_RENOUVELLEMENT_S : 0;
-  const reste = acces ? expirationJeton(acces) : null;
-  if (renouvellement && (!acces || (reste !== null && reste < marge))) {
+  const chargementPage = estChargementPage(requete.headers);
+  if (doitRenouveler(acces, renouvellement, chargementPage) && renouvellement) {
     try {
       const j = await renouvellementKernel(renouvellement);
       acces = j.acces;
       aPoser.push({ nom: COOKIE_ACCES, valeur: j.acces, maxAge: j.accesExpireDans },
         { nom: COOKIE_RENOUVELLEMENT, valeur: j.renouvellement, maxAge: j.renouvellementExpireDans });
     } catch {
-      // Jeton de renouvellement refusé ou Kernel injoignable : la session est terminée.
+      // Renouvellement refusé ou Kernel injoignable : sur un chargement de page, la session est
+      // terminée ; sur une requête parallèle, on laisse une requête voisine avoir renouvelé.
       acces = undefined;
       aEffacer = chargementPage;
     }
   }
 
-  const prive = ESPACES_PRIVES.some(e => chemin === e || chemin.startsWith(`${e}/`));
   let reponse: NextResponse;
-  if (prive && !acces) {
+  if (estEspacePrive(chemin) && !acces) {
     const url = new URL("/connexion", requete.url);
     url.searchParams.set("suite", chemin + requete.nextUrl.search);
     reponse = NextResponse.redirect(url);

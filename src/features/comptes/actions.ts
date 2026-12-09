@@ -1,37 +1,14 @@
 "use server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { ErreurKernel } from "@/kernel/server/kernelServeur";
 import { COOKIE_ACCES, COOKIE_INSTITUTION, COOKIE_RENOUVELLEMENT, optionsCookie } from "@/session/cookies";
 import { connexionKernel, deconnexionKernel } from "@/session/jetons";
-import type { Moi, RoleCampus } from "@/session/moi";
+import type { Moi } from "@/session/moi";
 import { moi } from "@/session/serveur";
+import { accueilCampus, erreurConnexion, suiteSure, type ErreurConnexion } from "./regles";
 
-/** Clé du message d'erreur (dictionnaire comptes.connexion), jamais le texte brut du Kernel. */
-export type ErreurConnexion = "champsManquants" | "identifiantsIncorrects" | "bloque" | "refuse" | "indisponible" | "aucunCampus" | "campusIndisponible";
+export type { ErreurConnexion } from "./regles";
 export type EtatConnexion = { erreur?: ErreurConnexion; principal?: string } | undefined;
-
-/** N'accepte qu'une adresse interne (« /campus/notes »), jamais « //site » ni « https://… ». */
-function suiteSure(valeur: FormDataEntryValue | null): string | null {
-  const s = typeof valeur === "string" ? valeur : "";
-  return s.startsWith("/") && !s.startsWith("//") && !s.startsWith("/\\") ? s : null;
-}
-
-/** Erreurs du Kernel → message neutre : on ne dit jamais quel identifiant est faux (CU53, 4a). */
-function erreurDepuis(e: unknown): ErreurConnexion {
-  if (!(e instanceof ErreurKernel)) return "indisponible";
-  if (e.status === 400 || e.status === 401 || e.status === 404) return "identifiantsIncorrects";
-  if (e.status === 423 || e.status === 429) return "bloque";
-  if (e.status === 403) return "refuse";
-  return "indisponible";
-}
-
-/** Page d'arrivée d'un compte campus selon ses rôles dans l'institution choisie. */
-function accueilCampus(roles: readonly RoleCampus[]): string {
-  if (roles.includes("ETUDIANT")) return "/campus";
-  if (roles.includes("FORMATEUR")) return "/campus/formateur";
-  return "/institution";
-}
 
 /** CU53 : connexion d'un compte public (marché) ou d'un compte campus. */
 export async function connecter(_etat: EtatConnexion, formulaire: FormData): Promise<EtatConnexion> {
@@ -45,7 +22,7 @@ export async function connecter(_etat: EtatConnexion, formulaire: FormData): Pro
   try {
     jetons = await connexionKernel(principal, motDePasse);
   } catch (e) {
-    return { erreur: erreurDepuis(e), principal };
+    return { erreur: erreurConnexion(e), principal };
   }
 
   const magasin = await cookies();

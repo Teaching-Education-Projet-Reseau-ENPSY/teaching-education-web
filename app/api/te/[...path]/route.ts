@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { urlApi } from "@/api/config";
+import { cheminApiAutorise, urlApi } from "@/api/config";
 import { COOKIE_ACCES, COOKIE_INSTITUTION } from "@/session/cookies";
 
 /**
@@ -14,7 +14,7 @@ const ENTETES_RETIRES = ["content-encoding", "content-length", "transfer-encodin
 
 async function relayer(requete: NextRequest, { params }: Contexte) {
   const chemin = (await params).path.join("/");
-  if (chemin.includes("..") || !chemin.startsWith("api/")) {
+  if (!cheminApiAutorise(chemin)) {
     return NextResponse.json({ status: 403, code: "CHEMIN_NON_AUTORISE", message: "Chemin non autorisé." }, { status: 403 });
   }
   const entetes = new Headers();
