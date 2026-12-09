@@ -10,5 +10,7 @@ export const commun = {
   fermer: "Fermer",
   erreurInattendue: "Une erreur inattendue est survenue.",
   pageIntrouvable: "Cette page n'existe pas.",
+  enConstruction: "Espace en construction",
+  enConstructionDetail: "Cette page sera livrée par le module responsable.",
   retourAccueil: "Retour à l'accueil"
 };

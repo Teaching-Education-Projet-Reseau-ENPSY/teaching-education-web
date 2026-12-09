@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { COOKIE_ACCES } from "@/session/cookies";
 
 /**
  * BFF Kernel : le SEUL endroit où la clé API serveur est utilisée.
@@ -18,8 +19,6 @@ const FORWARDABLE_REQUEST_HEADERS = [
   "accept",
   "accept-language",
   "content-type",
-  // Session utilisateur (JWT Kernel) : c'est bien l'utilisateur qui s'authentifie, pas le serveur.
-  "authorization",
   // Contexte métier : le Kernel les revalide contre la session signée.
   "x-organization-id",
   "x-agency-id"
@@ -33,11 +32,12 @@ function kernelBaseUrl(): string {
 }
 
 /**
- * Périmètre par défaut : les seuls services que le navigateur appelle directement (connexion,
- * fichiers, boîte de notifications). Tout le reste passe par notre API, qui applique les règles
- * métier et l'isolation des institutions.
+ * Périmètre par défaut : les seuls services que le navigateur appelle directement (fichiers,
+ * boîte de notifications). La connexion (api/auth/) n'y est PAS : elle passe par les Server
+ * Actions, pour que les jetons restent dans des cookies httpOnly. Tout le reste passe par notre
+ * API, qui applique les règles métier et l'isolation des institutions.
  */
-const DEFAULT_ALLOWED_PATH_PREFIXES = "api/auth/,api/files/,api/notifications/";
+const DEFAULT_ALLOWED_PATH_PREFIXES = "api/files/,api/notifications/";
 
 function allowedPathPrefixes(): string[] {
   return (process.env.KERNEL_ALLOWED_PATH_PREFIXES || DEFAULT_ALLOWED_PATH_PREFIXES)
@@ -70,6 +70,10 @@ function buildHeaders(request: NextRequest): Headers {
 
   // Le tenant peut venir de la session (en-tête client) mais le Kernel le revalide ; à défaut on
   // retombe sur le tenant configuré côté serveur.
+  // Session utilisateur : le jeton vient du cookie httpOnly, jamais du JavaScript du navigateur.
+  const jeton = request.cookies.get(COOKIE_ACCES)?.value;
+  if (jeton) headers.set("Authorization", `Bearer ${jeton}`);
+
   const tenantId = request.headers.get("x-tenant-id") ?? process.env.KERNEL_TENANT_ID;
   if (tenantId) headers.set("X-Tenant-Id", tenantId);
 

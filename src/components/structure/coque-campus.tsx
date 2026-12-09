@@ -12,7 +12,8 @@ import { estActif, navigationCampus } from "@/navigation/navigation"
 import type { RoleCampus } from "@/session/moi"
 import { cn } from "@/lib/utils"
 
-export type InstitutionAffichee = { nom: string; sigle: string; verifiee: boolean }
+/** `sigle` et `verifiee` viendront du module institutions (M3) ; sans eux, libellés génériques. */
+export type InstitutionAffichee = { nom: string; sigle?: string; verifiee?: boolean }
 export type UtilisateurAffiche = { nom: string; initiales: string; detail?: string }
 
 /**
@@ -59,7 +60,7 @@ export function CoqueCampus({ institution, utilisateur, roles, compte, children 
         </div>
         <p className="relative flex items-center gap-2 border-b border-line bg-indigo-soft px-4 py-2 text-xs text-ink sm:px-6">
           <Lock className="size-3.5 shrink-0" aria-hidden />
-          <span className="mx-auto w-full max-w-7xl">{c.espacePrive(institution.sigle)}</span>
+          <span className="mx-auto w-full max-w-7xl">{institution.sigle ? c.espacePrive(institution.sigle) : c.espacePriveGenerique}</span>
         </p>
       </header>
 

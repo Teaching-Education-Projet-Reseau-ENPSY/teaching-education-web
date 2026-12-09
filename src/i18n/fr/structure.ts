@@ -16,6 +16,8 @@ export const structure = {
   },
   campus: {
     navigation: "Navigation du campus",
+    monCampus: "Votre campus",
+    espacePriveGenerique: "Espace privé de votre institution : son contenu n'est visible que par ses membres et n'apparaît jamais dans le catalogue public.",
     marchePublic: "Marché public",
     institutionVerifiee: "Institution vérifiée, campus privé",
     espacePrive: (sigle: string) => `Espace privé de l'${sigle} : son contenu n'est visible que par ses membres et n'apparaît jamais dans le catalogue public.`,

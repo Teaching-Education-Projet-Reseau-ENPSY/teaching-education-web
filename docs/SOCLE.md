@@ -12,7 +12,8 @@ Vitrine en développement : `/socle` (composants) et `/socle-campus` (coque du c
 ```text
 app/                         pages (App Router)
   (marche)/                  marché public : en-tête marine, pied de page
-  …                          les espaces campus et institution arrivent avec la session (M2)
+  (campus)/campus/, (campus)/institution/   espaces privés : session et institution exigées
+  connexion/, choix-campus/  connexion (M2)
 src/
   features/<module>/         VOS écrans et composants propres au module (ex. features/campus/)
   components/ui/             shadcn/ui (Base UI) recolorés par les tokens — ne pas modifier
@@ -22,7 +23,7 @@ src/
   navigation/navigation.ts   liens selon le rôle : ajoutez-y vos écrans
   i18n/fr, i18n/en           textes de l'interface
   session/moi.ts             type de GET /api/moi (rôles par institution)
-  kernel/                    clients Kernel et BFF — seulement auth, fichiers, notifications
+  kernel/                    clients Kernel et BFF (fichiers, notifications) ; la connexion passe par features/comptes
   theme/globals.css          TOUS les tokens (couleurs, rayons, typo), clair et sombre
 ```
 
@@ -42,8 +43,30 @@ Toute modification hors de `features/<votre module>/` et de vos pages se propose
 - **Accessibilité** : un `h1` par page (`EnTetePage`), libellés sur tous les champs, `aria-label`
   sur les boutons à icône seule, focus visible conservé.
 - **Appels réseau** : le métier passe par **notre API** (`teaching-education-api`), jamais par le
-  Kernel. Le BFF `/api/kernel/…` n'autorise que `api/auth/`, `api/files/`, `api/notifications/`
+  Kernel. Le BFF `/api/kernel/…` n'autorise que `api/files/` et `api/notifications/`
   (`KERNEL_ALLOWED_PATH_PREFIXES`).
+
+## Session et appels à l'API
+
+Les jetons du Kernel sont dans des cookies **httpOnly** : le JavaScript du navigateur ne les voit
+jamais. `proxy.ts` les renouvelle et renvoie vers `/connexion` toute visite de `/campus`,
+`/institution` ou `/choix-campus` sans session. L'institution choisie est dans un cookie et part
+dans `X-Institution-Id`.
+
+- Composant **serveur** ou Server Action : `appelApi()` (`@/api/serveur`).
+
+  ```ts
+  const page = await appelApi("/api/campus/classes", { schema: PageClasses, institution: true });
+  ```
+
+- Composant **client** : `apiClient()` (`@/api/client`), qui passe par le relais `/api/te/…`.
+- Les deux valident la réponse avec un schéma zod et lèvent `ErreurAppelApi` : testez `e.code`
+  (codes stables de l'API, ex. `RESSOURCE_INTROUVABLE`), jamais le message.
+- Utilisateur et rôles : `moi()` et `identiteCourante()` (`@/session/serveur`). Dans les pages
+  campus, le layout a déjà vérifié la session et l'appartenance à l'institution ; l'API revérifie
+  les droits à chaque requête.
+
+Variable d'environnement : `TE_API_URL` (adresse de l'API vue par le serveur Next).
 
 ## Vérifier avant une pull request
 

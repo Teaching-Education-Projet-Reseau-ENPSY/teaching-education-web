@@ -18,6 +18,8 @@ export const structure: Dictionnaire["structure"] = {
   },
   campus: {
     navigation: "Campus navigation",
+    monCampus: "Your campus",
+    espacePriveGenerique: "Private space of your institution: its content is visible only to its members and never appears in the public catalogue.",
     marchePublic: "Public marketplace",
     institutionVerifiee: "Verified institution, private campus",
     espacePrive: (sigle: string) => `Private space of ${sigle}: its content is visible only to its members and never appears in the public catalogue.`,

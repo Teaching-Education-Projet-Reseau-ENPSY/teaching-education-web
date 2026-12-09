@@ -12,5 +12,7 @@ export const commun: Dictionnaire["commun"] = {
   fermer: "Close",
   erreurInattendue: "An unexpected error occurred.",
   pageIntrouvable: "This page does not exist.",
+  enConstruction: "Under construction",
+  enConstructionDetail: "This page will be delivered by the module in charge.",
   retourAccueil: "Back to home"
 };

@@ -1,10 +1,13 @@
 import { EnteteMarche, PiedMarche } from "@/components/structure/entete-marche";
+import { MenuCompte } from "@/features/comptes/menu-compte";
+import { identiteCourante } from "@/session/serveur";
 
 /** Coque du marché public : en-tête marine, contenu, pied de page noir. */
-export default function LayoutMarche({ children }: { children: React.ReactNode }) {
+export default async function LayoutMarche({ children }: { children: React.ReactNode }) {
+  const identite = await identiteCourante();
   return (
     <>
-      <EnteteMarche />
+      <EnteteMarche compte={identite ? <MenuCompte identite={identite} /> : undefined} />
       <main id="contenu" className="min-h-[60dvh] pb-20">{children}</main>
       <PiedMarche />
     </>
