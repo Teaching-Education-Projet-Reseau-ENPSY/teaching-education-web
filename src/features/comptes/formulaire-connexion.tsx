@@ -1,12 +1,14 @@
 "use client"
 import { useActionState, useState } from "react"
-import { Building2, Eye, EyeOff, Store } from "lucide-react"
+import Link from "next/link"
+import { Building2, Store } from "lucide-react"
 import { Panneau } from "@/components/commun/elements"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useTraduction } from "@/i18n/client"
 import { connecter, type EtatConnexion } from "./actions"
+import { ChampMotDePasse } from "./champ-mot-de-passe"
 
 type Espace = "public" | "campus"
 
@@ -28,9 +30,11 @@ export function FormulaireConnexion({ suite, espaceInitial }: { suite?: string; 
           aria-invalid={etat?.erreur ? true : undefined} />
       </label>
       {e === "campus" && <p id="aide-campus" className="-mt-2 text-xs text-ink-2">{c.aideCampus}</p>}
-      <ChampMotDePasse libelle={c.motDePasse} afficher={c.afficherMotDePasse} masquer={c.masquerMotDePasse} invalide={!!etat?.erreur} />
+      <ChampMotDePasse libelle={c.motDePasse} invalide={!!etat?.erreur} />
+      <p className="-mt-1 text-right text-sm"><Link href="/mot-de-passe-oublie" className="font-semibold text-indigo underline-offset-4 hover:underline">{t.comptes.motDePasseOublie.lien}</Link></p>
       {etat?.erreur && <p role="alert" className="text-sm text-hibiscus">{c[etat.erreur]}</p>}
       <Button type="submit" disabled={enCours} className="h-11 w-full text-base">{enCours ? c.connexionEnCours : c.seConnecter}</Button>
+      {e === "public" && <p className="text-center text-sm text-ink-2">{c.pasDeCompte} <Link href="/inscription" className="font-semibold text-indigo underline-offset-4 hover:underline">{c.creerCompte}</Link></p>}
     </form>
   )
 
@@ -52,18 +56,3 @@ export function FormulaireConnexion({ suite, espaceInitial }: { suite?: string; 
   )
 }
 
-function ChampMotDePasse({ libelle, afficher, masquer, invalide }: { libelle: string; afficher: string; masquer: string; invalide: boolean }) {
-  const [visible, setVisible] = useState(false)
-  return (
-    <label className="block space-y-1 text-sm font-semibold">
-      {libelle}
-      <span className="relative block">
-        <Input name="motDePasse" type={visible ? "text" : "password"} autoComplete="current-password" required className="h-11 pr-11" aria-invalid={invalide || undefined} />
-        <button type="button" onClick={() => setVisible(v => !v)} aria-label={visible ? masquer : afficher} aria-pressed={visible}
-          className="absolute right-1 top-1/2 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-[var(--radius)] text-ink-2 hover:bg-surface-2">
-          {visible ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
-        </button>
-      </span>
-    </label>
-  )
-}
