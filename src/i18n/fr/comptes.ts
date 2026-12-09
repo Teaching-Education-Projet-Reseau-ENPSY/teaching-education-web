@@ -93,6 +93,38 @@ export const comptes = {
     lienManquant: "Ce lien est incomplet. Ouvrez le lien reçu par e-mail tel quel.",
     indisponible: "Le service ne répond pas. Réessayez dans un instant."
   },
+  profil: {
+    titre: "Mon profil",
+    description: "Les informations de votre compte et sa sécurité.",
+    identite: "Identité",
+    prenom: "Prénom",
+    nom: "Nom",
+    email: "E-mail",
+    identifiant: "Identifiant",
+    nonRenseigne: "Non renseigné",
+    emailVerifie: "Adresse vérifiée",
+    emailNonVerifie: "Adresse non vérifiée",
+    aideNonVerifie: "Vérifiez votre adresse pour sécuriser votre compte et recevoir vos factures et documents.",
+    envoyerVerification: "Envoyer le lien de vérification",
+    verificationEnvoyee: "Lien envoyé. Ouvrez-le depuis votre boîte de réception.",
+    securite: "Sécurité",
+    changerMotDePasse: "Changer le mot de passe",
+    motDePasseActuel: "Mot de passe actuel",
+    nouveauMotDePasse: "Nouveau mot de passe",
+    confirmation: "Confirmer le nouveau mot de passe",
+    enregistrer: "Changer le mot de passe",
+    enregistrementEnCours: "Enregistrement…",
+    motDePasseChange: "Mot de passe changé.",
+    erreurs: {
+      champsManquants: "Renseignez votre mot de passe actuel et le nouveau.",
+      motDePasseCourt: "Le nouveau mot de passe doit contenir au moins 8 caractères.",
+      confirmationDifferente: "Les deux nouveaux mots de passe ne sont pas identiques.",
+      identique: "Le nouveau mot de passe doit être différent de l'actuel.",
+      actuelIncorrect: "Le mot de passe actuel est incorrect.",
+      refuse: "Ce mot de passe a été refusé. Choisissez-en un plus long ou plus varié.",
+      indisponible: "Le service ne répond pas. Réessayez dans un instant."
+    }
+  },
   choixInstitution: {
     titre: "Choisir un campus",
     description: "Votre compte appartient à plusieurs institutions. Choisissez celle où vous voulez travailler ; vous pourrez en changer plus tard.",
@@ -100,6 +132,7 @@ export const comptes = {
     entrer: "Entrer"
   },
   menu: {
+    monProfil: "Mon profil",
     compte: "Mon compte",
     changerCampus: "Changer de campus",
     seDeconnecter: "Se déconnecter"

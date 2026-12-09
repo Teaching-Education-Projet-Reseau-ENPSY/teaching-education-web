@@ -33,6 +33,9 @@ function ecartContrat(chemin, corps) {
   return inconnus.length || manquants.length ? { chemin, inconnus, manquants } : null;
 }
 
+function sujetDuJeton(req) {
+  try { return JSON.parse(Buffer.from((req.headers.authorization ?? "").split(".")[1] ?? "", "base64url").toString()).sub; } catch { return null; }
+}
 const sujet = principal => ({ "awa@exemple.cm": "u-public", "campus@exemple.cm": "u-campus", "multi@exemple.cm": "u-multi" })[principal];
 
 // ------------------------------------------------------------------ faux Kernel
@@ -73,6 +76,17 @@ http.createServer(async (req, res) => {
       return ko(res, 404, "Not found");
     case "/api/auth/password-reset/issue": return corps.selectionToken === "sel" ? ok(res, { deliveryMode: "EMAIL" }) : ko(res, 400, "Invalid selection");
     case "/api/auth/reset-password": return corps.resetToken === "jeton-valide" ? ok(res, { id: "x" }) : ko(res, 400, "Invalid or expired token");
+    case "/api/auth/change-password":
+      if (!sujetDuJeton(req)) return ko(res, 401, "Unauthorized");
+      if (corps.currentPassword !== "secret") return ko(res, 400, "Current password is incorrect", "INVALID_CURRENT_PASSWORD");
+      if (String(corps.newPassword).includes("refuse")) return ko(res, 400, "Password does not meet the policy", "WEAK_PASSWORD");
+      return ok(res, { id: sujetDuJeton(req) });
+    case "/api/users/me": {
+      const sub = sujetDuJeton(req);
+      if (!sub) return ko(res, 401, "Unauthorized");
+      return ok(res, { "u-public": { id: sub, username: "awa@exemple.cm", firstName: "Awa", lastName: "Mbarga", email: "awa@exemple.cm", emailVerified: false },
+        "u-campus": { id: sub, username: "ISL24-0187", firstName: "Esther", lastName: "Ngo", email: "campus@exemple.cm", emailVerified: true } }[sub] ?? { id: sub });
+    }
     default: return ko(res, 404, "Inconnu");
   }
 }).listen(9101);

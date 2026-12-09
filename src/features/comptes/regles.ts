@@ -54,3 +54,11 @@ export function erreurReinitialisation(e: unknown): "refuse" | "expire" | "indis
 export function libelleCompte(c: { contextId: string; username?: string | null; email?: string | null }): string {
   return [c.username, c.email].filter((v): v is string => !!v).filter((v, i, t) => t.indexOf(v) === i).join(" · ") || c.contextId;
 }
+
+/** Refus du Kernel au changement de mot de passe d'un utilisateur connecté. */
+export function erreurChangementMotDePasse(e: unknown): "actuelIncorrect" | "refuse" | "indisponible" {
+  if (!(e instanceof ErreurKernel) || e.status >= 500) return "indisponible";
+  if (e.status === 401 || e.status === 403) return "actuelIncorrect";
+  if (/current|actuel|incorrect|invalid credential|wrong|bad credential/i.test(`${e.code} ${e.message}`)) return "actuelIncorrect";
+  return "refuse";
+}

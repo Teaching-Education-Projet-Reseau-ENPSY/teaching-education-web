@@ -102,6 +102,17 @@
         "newPassword",
         "resetToken"
       ]
+    },
+    "/api/auth/change-password": {
+      "schema": "ChangePasswordRequest",
+      "proprietes": [
+        "currentPassword",
+        "newPassword"
+      ],
+      "obligatoires": []
+    },
+    "/api/users/me": {
+      "schema": null
     }
   }
 }

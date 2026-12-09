@@ -8,7 +8,8 @@ import fs from "node:fs";
 const ENDPOINTS = [
   "/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/auth/sign-up",
   "/api/auth/email-verification/request", "/api/auth/email-verification/resend", "/api/auth/email-verification/confirm",
-  "/api/auth/forgot-password", "/api/auth/password-reset/issue", "/api/auth/reset-password"
+  "/api/auth/forgot-password", "/api/auth/password-reset/issue", "/api/auth/reset-password",
+  "/api/auth/change-password", "/api/users/me"
 ];
 
 const source = process.argv[2];
@@ -17,7 +18,8 @@ const spec = source ? JSON.parse(fs.readFileSync(source, "utf8"))
 
 const contrat = {};
 for (const chemin of ENDPOINTS) {
-  const schema = spec.paths[chemin]?.post?.requestBody?.content?.["application/json"]?.schema;
+  const operation = spec.paths[chemin]?.post ?? spec.paths[chemin]?.get;
+  const schema = operation?.requestBody?.content?.["application/json"]?.schema;
   const nom = schema?.$ref?.split("/").pop();
   const s = nom ? spec.components.schemas[nom] : null;
   contrat[chemin] = s ? { schema: nom, proprietes: Object.keys(s.properties ?? {}), obligatoires: s.required ?? [] } : { schema: null };

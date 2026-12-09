@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accueilCampus, erreurConnexion, erreurInscription, erreurReinitialisation, libelleCompte, suiteSure } from "@/features/comptes/regles";
+import { accueilCampus, erreurChangementMotDePasse, erreurConnexion, erreurInscription, erreurReinitialisation, libelleCompte, suiteSure } from "@/features/comptes/regles";
 import { ErreurKernel } from "@/kernel/server/kernelServeur";
 
 const kernel = (status: number, message = "", code: string | null = null) => new ErreurKernel(status, code, message);
@@ -61,4 +61,18 @@ describe("libelleCompte : choix du compte à réinitialiser", () => {
     expect(libelleCompte({ contextId: "c", username: "a@x.cm", email: "a@x.cm" })).toBe("a@x.cm");
   });
   it("à défaut, l'identifiant du contexte", () => expect(libelleCompte({ contextId: "c1", username: null })).toBe("c1"));
+});
+
+describe("erreurChangementMotDePasse (profil)", () => {
+  it("mot de passe actuel refusé : par statut ou par message", () => {
+    expect(erreurChangementMotDePasse(kernel(401))).toBe("actuelIncorrect");
+    expect(erreurChangementMotDePasse(kernel(400, "Current password is incorrect"))).toBe("actuelIncorrect");
+  });
+  it("nouveau mot de passe refusé par la politique du Kernel", () => {
+    expect(erreurChangementMotDePasse(kernel(400, "Password does not meet the policy"))).toBe("refuse");
+  });
+  it("panne : indisponible", () => {
+    expect(erreurChangementMotDePasse(kernel(503))).toBe("indisponible");
+    expect(erreurChangementMotDePasse(new Error())).toBe("indisponible");
+  });
 });

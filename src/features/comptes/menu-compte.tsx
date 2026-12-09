@@ -1,7 +1,7 @@
 "use client"
 import { useTransition } from "react"
 import Link from "next/link"
-import { ArrowLeftRight, LogOut } from "lucide-react"
+import { ArrowLeftRight, LogOut, UserRound } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useTraduction } from "@/i18n/client"
 import { cn } from "@/lib/utils"
@@ -25,6 +25,9 @@ export function MenuCompte({ identite, changerCampus = false, className }: { ide
           {identite.email && identite.email !== identite.nom && <p className="truncate text-xs text-ink-2">{identite.email}</p>}
         </div>
         <DropdownMenuSeparator />
+        <DropdownMenuItem render={<Link href="/compte" />}>
+          <UserRound aria-hidden /> {m.monProfil}
+        </DropdownMenuItem>
         {changerCampus && (
           <DropdownMenuItem render={<Link href="/choix-campus" />}>
             <ArrowLeftRight aria-hidden /> {m.changerCampus}

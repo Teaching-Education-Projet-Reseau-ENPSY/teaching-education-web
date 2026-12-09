@@ -95,6 +95,38 @@ export const comptes: Dictionnaire["comptes"] = {
     lienManquant: "This link is incomplete. Open the link from the email as is.",
     indisponible: "The service is not responding. Try again in a moment."
   },
+  profil: {
+    titre: "My profile",
+    description: "Your account information and its security.",
+    identite: "Identity",
+    prenom: "First name",
+    nom: "Last name",
+    email: "Email",
+    identifiant: "Username",
+    nonRenseigne: "Not provided",
+    emailVerifie: "Address verified",
+    emailNonVerifie: "Address not verified",
+    aideNonVerifie: "Verify your address to secure your account and receive your invoices and documents.",
+    envoyerVerification: "Send the verification link",
+    verificationEnvoyee: "Link sent. Open it from your inbox.",
+    securite: "Security",
+    changerMotDePasse: "Change password",
+    motDePasseActuel: "Current password",
+    nouveauMotDePasse: "New password",
+    confirmation: "Confirm the new password",
+    enregistrer: "Change password",
+    enregistrementEnCours: "Saving…",
+    motDePasseChange: "Password changed.",
+    erreurs: {
+      champsManquants: "Enter your current password and the new one.",
+      motDePasseCourt: "The new password must be at least 8 characters long.",
+      confirmationDifferente: "The two new passwords do not match.",
+      identique: "The new password must be different from the current one.",
+      actuelIncorrect: "The current password is incorrect.",
+      refuse: "This password was rejected. Choose a longer or more varied one.",
+      indisponible: "The service is not responding. Try again in a moment."
+    }
+  },
   choixInstitution: {
     titre: "Choose a campus",
     description: "Your account belongs to several institutions. Choose the one you want to work in; you can switch later.",
@@ -102,6 +134,7 @@ export const comptes: Dictionnaire["comptes"] = {
     entrer: "Enter"
   },
   menu: {
+    monProfil: "My profile",
     compte: "My account",
     changerCampus: "Switch campus",
     seDeconnecter: "Sign out"
