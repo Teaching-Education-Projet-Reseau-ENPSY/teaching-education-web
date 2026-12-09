@@ -1,0 +1,46 @@
+import type { Dictionnaire } from "../fr";
+
+export const structure: Dictionnaire["structure"] = {
+  marche: {
+    navigation: "Public marketplace",
+    accueil: "Home",
+    catalogue: "Catalogue",
+    mesAchats: "My purchases",
+    vendre: "Sell a course",
+    verifier: "Verify a document",
+    monCampus: "My campus",
+    seConnecter: "Sign in",
+    menu: "Menu",
+    ouvrirMenu: "Open menu",
+    piedDescription: "Courses by the unit, private campuses for institutions, verifiable documents. Mobile Money payment, prices in FCFA.",
+    piedMarche: "Marketplace",
+    piedCredits: "Teaching/Education, ENSPY academic project, networks course."
+  },
+  campus: {
+    navigation: "Campus navigation",
+    marchePublic: "Public marketplace",
+    institutionVerifiee: "Verified institution, private campus",
+    espacePrive: (sigle: string) => `Private space of ${sigle}: its content is visible only to its members and never appears in the public catalogue.`,
+    accueil: "Home",
+    mesClasses: "My classes",
+    devoirs: "Assignments",
+    mesNotes: "My grades",
+    depotsACorriger: "Submissions to grade",
+    saisieNotes: "Grade entry",
+    tableauDeBord: "Dashboard",
+    structureAcademique: "Structure",
+    programmes: "Programmes",
+    classes: "Classes",
+    membres: "Members",
+    documents: "Issued documents",
+    sectionEtudiant: "My studies",
+    sectionFormateur: "Teaching",
+    plus: "More",
+    sectionAdministrateur: "Administration"
+  },
+  roles: {
+    ADMINISTRATEUR: "Administrator",
+    FORMATEUR: "Trainer",
+    ETUDIANT: "Student"
+  }
+};

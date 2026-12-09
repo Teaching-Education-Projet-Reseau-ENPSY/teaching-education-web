@@ -32,8 +32,15 @@ function kernelBaseUrl(): string {
   return (process.env.KERNEL_BASE_URL ?? "https://kernel-core.yowyob.com").replace(/\/$/, "");
 }
 
+/**
+ * Périmètre par défaut : les seuls services que le navigateur appelle directement (connexion,
+ * fichiers, boîte de notifications). Tout le reste passe par notre API, qui applique les règles
+ * métier et l'isolation des institutions.
+ */
+const DEFAULT_ALLOWED_PATH_PREFIXES = "api/auth/,api/files/,api/notifications/";
+
 function allowedPathPrefixes(): string[] {
-  return (process.env.KERNEL_ALLOWED_PATH_PREFIXES ?? "api/")
+  return (process.env.KERNEL_ALLOWED_PATH_PREFIXES || DEFAULT_ALLOWED_PATH_PREFIXES)
     .split(",")
     .map(prefix => prefix.trim().replace(/^\//, ""))
     .filter(Boolean);
@@ -43,7 +50,8 @@ function allowedPathPrefixes(): string[] {
 function isPathAllowed(suffix: string): boolean {
   if (suffix.includes("..")) return false;
   const prefixes = allowedPathPrefixes();
-  if (prefixes.length === 0) return true;
+  // Liste vide (variable mal renseignée) : on refuse tout plutôt que de tout ouvrir.
+  if (prefixes.length === 0) return false;
   return prefixes.some(prefix => suffix === prefix.replace(/\/$/, "") || suffix.startsWith(prefix));
 }
 
