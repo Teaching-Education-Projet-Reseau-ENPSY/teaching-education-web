@@ -1,0 +1,141 @@
+{
+  "source": "kernel-core.yowyob.com/v3/api-docs",
+  "extraitLe": "2026-12-10",
+  "endpoints": {
+    "/api/auth/login": {
+      "schema": "LoginRequest",
+      "proprietes": [
+        "principal",
+        "password"
+      ],
+      "obligatoires": [
+        "password",
+        "principal"
+      ]
+    },
+    "/api/auth/discover-contexts": {
+      "schema": "LoginRequest",
+      "proprietes": [
+        "principal",
+        "password"
+      ],
+      "obligatoires": [
+        "password",
+        "principal"
+      ]
+    },
+    "/api/auth/select-context": {
+      "schema": "SelectLoginContextRequest",
+      "proprietes": [
+        "selectionToken",
+        "contextId",
+        "organizationId"
+      ],
+      "obligatoires": [
+        "contextId",
+        "selectionToken"
+      ]
+    },
+    "/api/auth/refresh": {
+      "schema": "RefreshTokenRequest",
+      "proprietes": [
+        "refreshToken"
+      ],
+      "obligatoires": [
+        "refreshToken"
+      ]
+    },
+    "/api/auth/logout": {
+      "schema": "RefreshTokenRequest",
+      "proprietes": [
+        "refreshToken"
+      ],
+      "obligatoires": [
+        "refreshToken"
+      ]
+    },
+    "/api/auth/sign-up": {
+      "schema": "PublicSignUpRequest",
+      "proprietes": [
+        "tenantId",
+        "signUpSelectionToken",
+        "contextId",
+        "firstName",
+        "lastName",
+        "username",
+        "email",
+        "phoneNumber",
+        "password",
+        "socialProvider",
+        "externalSubject",
+        "captchaVerificationToken",
+        "accountType",
+        "businessType",
+        "onboardingData"
+      ],
+      "obligatoires": [
+        "email",
+        "firstName",
+        "lastName",
+        "username"
+      ]
+    },
+    "/api/auth/email-verification/request": {
+      "schema": null
+    },
+    "/api/auth/email-verification/resend": {
+      "schema": null
+    },
+    "/api/auth/email-verification/confirm": {
+      "schema": "ConfirmEmailVerificationRequest",
+      "proprietes": [
+        "verificationToken"
+      ],
+      "obligatoires": [
+        "verificationToken"
+      ]
+    },
+    "/api/auth/forgot-password": {
+      "schema": "ForgotPasswordRequest",
+      "proprietes": [
+        "principal"
+      ],
+      "obligatoires": [
+        "principal"
+      ]
+    },
+    "/api/auth/password-reset/issue": {
+      "schema": "IssuePasswordResetRequest",
+      "proprietes": [
+        "selectionToken",
+        "contextId"
+      ],
+      "obligatoires": [
+        "contextId",
+        "selectionToken"
+      ]
+    },
+    "/api/auth/reset-password": {
+      "schema": "ResetPasswordRequest",
+      "proprietes": [
+        "resetToken",
+        "newPassword"
+      ],
+      "obligatoires": [
+        "newPassword",
+        "resetToken"
+      ]
+    },
+    "/api/auth/change-password": {
+      "schema": "ChangePasswordRequest",
+      "proprietes": [
+        "currentPassword",
+        "newPassword"
+      ],
+      "obligatoires": []
+    },
+    "/api/users/me": {
+      "schema": null
+    }
+  }
+}
