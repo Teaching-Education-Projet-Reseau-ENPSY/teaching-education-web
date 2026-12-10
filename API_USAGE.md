@@ -39,6 +39,9 @@ Ce projet a été généré comme consommateur du Kernel Yowyob.
 
 ## Fichiers générés
 
+> Teaching/Education : le relais `/api/kernel` et les clients navigateur générés ci-dessous ont été
+> retirés (revue de M1). Le Kernel n'est appelé que côté serveur (`src/kernel/server/kernelServeur.ts`).
+
 - `src/kernel/generated/authClient.ts`
 - `src/kernel/generated/fileClient.ts`
 - `src/kernel/generated/notificationClient.ts`

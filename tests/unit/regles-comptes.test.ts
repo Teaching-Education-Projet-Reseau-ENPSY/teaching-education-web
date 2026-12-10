@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accueilCampus, erreurChangementMotDePasse, erreurConnexion, erreurInscription, erreurReinitialisation, libelleCompte, suiteSure } from "@/features/comptes/regles";
+import { accordInscriptionValable, accueilCampus, contexteCampus, erreurChangementMotDePasse, erreurConnexion, erreurInscription, erreurReinitialisation, libelleCompte, suiteSure } from "@/features/comptes/regles";
 import { ErreurKernel } from "@/kernel/server/kernelServeur";
 
 const kernel = (status: number, message = "", code: string | null = null) => new ErreurKernel(status, code, message);
@@ -8,10 +8,22 @@ describe("suiteSure : redirection après connexion", () => {
   it("accepte une adresse interne", () => {
     expect(suiteSure("/campus/notes?semestre=1")).toBe("/campus/notes?semestre=1");
   });
-  it.each(["//site-pirate.cm", "/\\site-pirate.cm", "https://site-pirate.cm", "campus", "", undefined, null, 42])(
-    "refuse %s (redirection ouverte)", (valeur) => {
-      expect(suiteSure(valeur)).toBeNull();
-    });
+  it.each([
+    "//site-pirate.cm", "/\\site-pirate.cm", "\\\\x.com", "\\x.com", "https://site-pirate.cm", "campus", "",
+    // Tabulation et retour à la ligne : le navigateur les retire, « /\t/x.com » devient « //x.com ».
+    "/\t/x.com", "/\n/x.com", "/\r/x.com", "/\t\t/x.com",
+    // Forme encodée telle qu'elle arrive dans l'URL (avant décodage par Next).
+    decodeURIComponent("/%09/x.com"), decodeURIComponent("/%0a/x.com"),
+    undefined, null, 42
+  ])("refuse %j (redirection ouverte)", (valeur) => {
+    expect(suiteSure(valeur)).toBeNull();
+  });
+  it("« %09 » encore encodé reste un chemin de notre site (le navigateur ne retire que la vraie tabulation)", () => {
+    expect(suiteSure("/%09/x.com")).toBe("/%09/x.com");
+  });
+  it("garde la requête et l'ancre d'une adresse interne", () => {
+    expect(suiteSure("/campus/notes?s=1#ue2")).toBe("/campus/notes?s=1#ue2");
+  });
 });
 
 describe("erreurConnexion (CU53)", () => {
@@ -74,5 +86,36 @@ describe("erreurChangementMotDePasse (profil)", () => {
   it("panne : indisponible", () => {
     expect(erreurChangementMotDePasse(kernel(503))).toBe("indisponible");
     expect(erreurChangementMotDePasse(new Error())).toBe("indisponible");
+  });
+});
+
+describe("contexteCampus : connexion campus avec code d'institution (RF-CPT-02)", () => {
+  const contextes = [
+    { contextId: "public", organizations: [] },
+    { contextId: "isl", organizations: [{ organizationId: "org-isl", organizationCode: "ISL" }] },
+    { contextId: "ensp", organizations: [{ organizationId: "org-ensp", organizationCode: "ENSP" }] }
+  ];
+  it("même e-mail dans deux institutions : le code choisit le compte", () => {
+    expect(contexteCampus(contextes, "ensp")).toEqual({ contextId: "ensp", organizationId: "org-ensp" });
+    expect(contexteCampus(contextes, " ISL ")).toEqual({ contextId: "isl", organizationId: "org-isl" });
+  });
+  it("code inconnu, vide, ou organisation sans identifiant : aucun compte", () => {
+    expect(contexteCampus(contextes, "UY1")).toBeNull();
+    expect(contexteCampus(contextes, "")).toBeNull();
+    expect(contexteCampus([{ contextId: "x", organizations: [{ organizationCode: "ISL" }] }], "ISL")).toBeNull();
+  });
+  it("deux comptes pour la même institution : ambigu, refusé", () => {
+    expect(contexteCampus([...contextes, { contextId: "isl-bis", organizations: [{ organizationId: "org-isl", organizationCode: "isl" }] }], "ISL")).toBeNull();
+  });
+});
+
+describe("accordInscriptionValable : accord donné à l'inscription (contrat comptes.yaml)", () => {
+  it("vaut si donné après l'entrée en vigueur de la politique", () => {
+    expect(accordInscriptionValable("2026-12-09T10:00:00Z", "2026-12-01")).toBe(true);
+  });
+  it("ne vaut pas pour une politique plus récente, ni s'il manque ou est illisible", () => {
+    expect(accordInscriptionValable("2026-11-20T10:00:00Z", "2026-12-01")).toBe(false);
+    expect(accordInscriptionValable(undefined, "2026-12-01")).toBe(false);
+    expect(accordInscriptionValable("hier", "2026-12-01")).toBe(false);
   });
 });

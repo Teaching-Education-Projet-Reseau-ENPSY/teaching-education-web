@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { contexteCampus } from "@/features/comptes/regles";
 import { appelKernelServeur } from "@/kernel/server/kernelServeur";
 
 /** Réponse de POST /api/auth/login (schéma LoginResponse du Kernel), réduite à ce qui nous sert. */
@@ -7,6 +8,14 @@ const ReponseConnexion = z.object({
   refreshToken: z.string().min(1),
   expiresInSeconds: z.number().int().positive().optional(),
   refreshExpiresInSeconds: z.number().int().positive().optional()
+});
+
+const ReponseDecouverte = z.object({
+  selectionToken: z.string().min(1),
+  contexts: z.array(z.object({
+    contextId: z.string(),
+    organizations: z.array(z.object({ organizationId: z.string().nullable().optional(), organizationCode: z.string().nullable().optional() })).nullable().optional()
+  })).nullable().optional()
 });
 
 /** Réponse de POST /api/auth/refresh (schéma RefreshTokenResponse). */
@@ -25,6 +34,26 @@ const RENOUVELLEMENT_DEFAUT_S = 7 * 24 * 3600;
 
 export async function connexionKernel(principal: string, motDePasse: string): Promise<Jetons> {
   const r = await appelKernelServeur("/api/auth/login", { corps: { principal, password: motDePasse }, schema: ReponseConnexion });
+  return {
+    acces: r.accessToken,
+    renouvellement: r.refreshToken,
+    accesExpireDans: r.expiresInSeconds ?? expirationJeton(r.accessToken) ?? ACCES_DEFAUT_S,
+    renouvellementExpireDans: r.refreshExpiresInSeconds ?? RENOUVELLEMENT_DEFAUT_S
+  };
+}
+
+/** Aucun compte campus ne correspond au code d'institution saisi (message neutre à l'écran). */
+export class AucunCompteCampus extends Error {}
+
+/**
+ * Connexion d'un compte campus (CU53) : découverte des comptes qui correspondent aux identifiants,
+ * choix de celui de l'institution saisie, puis ouverture de la session sur ce compte.
+ */
+export async function connexionCampusKernel(codeInstitution: string, principal: string, motDePasse: string): Promise<Jetons> {
+  const decouverte = await appelKernelServeur("/api/auth/discover-contexts", { corps: { principal, password: motDePasse }, schema: ReponseDecouverte });
+  const choix = contexteCampus(decouverte.contexts ?? [], codeInstitution);
+  if (!choix) throw new AucunCompteCampus();
+  const r = await appelKernelServeur("/api/auth/select-context", { corps: { selectionToken: decouverte.selectionToken, ...choix }, schema: ReponseConnexion });
   return {
     acces: r.accessToken,
     renouvellement: r.refreshToken,

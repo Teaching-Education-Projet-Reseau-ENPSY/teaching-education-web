@@ -17,3 +17,10 @@ export const optionsCookie = (maxAgeSecondes: number) => ({
 
 /** Le jeton d'accès est renouvelé quand il lui reste moins que cette marge. */
 export const MARGE_RENOUVELLEMENT_S = 60;
+
+/**
+ * Accord donné à l'inscription (date ISO). Le compte est créé sans jeton : notre API ne peut pas
+ * enregistrer le consentement à ce moment-là. Il l'est à la première connexion (contrat comptes.yaml).
+ */
+export const COOKIE_CONSENTEMENT_INSCRIPTION = "te_consentement_inscription";
+export const DUREE_CONSENTEMENT_INSCRIPTION_S = 30 * 24 * 3600;

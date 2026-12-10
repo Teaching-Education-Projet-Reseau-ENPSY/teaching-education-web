@@ -1,6 +1,6 @@
 {
   "source": "kernel-core.yowyob.com/v3/api-docs",
-  "extraitLe": "2026-12-09",
+  "extraitLe": "2026-12-10",
   "endpoints": {
     "/api/auth/login": {
       "schema": "LoginRequest",
@@ -11,6 +11,29 @@
       "obligatoires": [
         "password",
         "principal"
+      ]
+    },
+    "/api/auth/discover-contexts": {
+      "schema": "LoginRequest",
+      "proprietes": [
+        "principal",
+        "password"
+      ],
+      "obligatoires": [
+        "password",
+        "principal"
+      ]
+    },
+    "/api/auth/select-context": {
+      "schema": "SelectLoginContextRequest",
+      "proprietes": [
+        "selectionToken",
+        "contextId",
+        "organizationId"
+      ],
+      "obligatoires": [
+        "contextId",
+        "selectionToken"
       ]
     },
     "/api/auth/refresh": {

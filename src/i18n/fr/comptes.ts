@@ -5,6 +5,8 @@ export const comptes = {
     ongletPublic: "Compte public",
     ongletCampus: "Compte campus",
     email: "E-mail",
+    codeInstitution: "Code de l'institution",
+    aideCode: "Le sigle donné par votre institution, par exemple ISL.",
     identifiantCampus: "E-mail ou matricule",
     aideCampus: "Utilisez l'identifiant reçu dans l'invitation de votre institution.",
     motDePasse: "Mot de passe",
@@ -14,7 +16,7 @@ export const comptes = {
     creerCompte: "Créer un compte",
     seConnecter: "Se connecter",
     connexionEnCours: "Connexion…",
-    champsManquants: "Renseignez votre identifiant et votre mot de passe.",
+    champsManquants: "Renseignez tous les champs.",
     identifiantsIncorrects: "Ces identifiants ne correspondent à aucun compte. Vérifiez-les ou réinitialisez votre mot de passe.",
     bloque: "Trop de tentatives. La connexion est bloquée quelques minutes ; réessayez plus tard.",
     refuse: "Ce compte est suspendu ou bloqué. Contactez votre institution ou l'administration de la plateforme.",
@@ -124,6 +126,18 @@ export const comptes = {
       refuse: "Ce mot de passe a été refusé. Choisissez-en un plus long ou plus varié.",
       indisponible: "Le service ne répond pas. Réessayez dans un instant."
     }
+  },
+  consentement: {
+    titre: "Politique de confidentialité",
+    description: (version: string) => `Pour utiliser votre compte, acceptez la politique de confidentialité en vigueur (version ${version}).`,
+    resume: [
+      "Vos données servent à gérer votre compte, vos achats et vos accès aux formations.",
+      "Elles ne sont jamais visibles des autres utilisateurs ni vendues.",
+      "Vous pouvez à tout moment exporter vos données ou supprimer votre compte."
+    ],
+    accepter: "J'accepte",
+    refuser: "Refuser et me déconnecter",
+    erreur: "L'accord n'a pas pu être enregistré. Réessayez dans un instant."
   },
   choixInstitution: {
     titre: "Choisir un campus",

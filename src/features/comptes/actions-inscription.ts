@@ -1,7 +1,9 @@
 "use server";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { appelKernelServeur, ErreurKernel } from "@/kernel/server/kernelServeur";
+import { COOKIE_CONSENTEMENT_INSCRIPTION, DUREE_CONSENTEMENT_INSCRIPTION_S, optionsCookie } from "@/session/cookies";
 import { erreurInscription, erreurReinitialisation, libelleCompte, MOT_DE_PASSE_MIN } from "./regles";
 
 /*
@@ -45,9 +47,7 @@ export async function inscrire(_etat: EtatInscription, f: FormData): Promise<Eta
         lastName: valeurs.nom,
         username: valeurs.email,
         email: valeurs.email,
-        password: motDePasse,
-        // Consentement daté (CU01, étape 5). À reprendre dans le module comptes de l'API (RF-CPT-03).
-        onboardingData: { consentementPolitique: true, consentementLe: new Date().toISOString() }
+        password: motDePasse
       },
       schema: ReponseInscription
     });
@@ -61,6 +61,9 @@ export async function inscrire(_etat: EtatInscription, f: FormData): Promise<Eta
   if (reponse?.accessToken) {
     await appelKernelServeur("/api/auth/email-verification/request", { jeton: reponse.accessToken, schema: z.unknown() }).catch(() => undefined);
   }
+  // CU01, étape 5 : l'accord est daté ici, puis enregistré par notre API à la première connexion
+  // (contrat comptes.yaml : POST /api/comptes/moi/consentements), le compte n'ayant pas encore de jeton.
+  (await cookies()).set(COOKIE_CONSENTEMENT_INSCRIPTION, new Date().toISOString(), optionsCookie(DUREE_CONSENTEMENT_INSCRIPTION_S));
   redirect(`/inscription/verification?email=${encodeURIComponent(valeurs.email)}`);
 }
 

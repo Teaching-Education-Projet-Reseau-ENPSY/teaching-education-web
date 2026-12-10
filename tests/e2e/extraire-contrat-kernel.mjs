@@ -6,7 +6,7 @@
 import fs from "node:fs";
 
 const ENDPOINTS = [
-  "/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/auth/sign-up",
+  "/api/auth/login", "/api/auth/discover-contexts", "/api/auth/select-context", "/api/auth/refresh", "/api/auth/logout", "/api/auth/sign-up",
   "/api/auth/email-verification/request", "/api/auth/email-verification/resend", "/api/auth/email-verification/confirm",
   "/api/auth/forgot-password", "/api/auth/password-reset/issue", "/api/auth/reset-password",
   "/api/auth/change-password", "/api/users/me"

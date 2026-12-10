@@ -33,10 +33,35 @@ test("compte public : session en cookies httpOnly, invisible au JavaScript, puis
   expect((await journal()).journal.some(e => e.chemin === "/api/auth/logout")).toBe(true);
 });
 
-test("compte public sur l'onglet campus : refusé, il n'appartient à aucun campus", async ({ page }) => {
+test("compte public sur l'onglet campus : aucun compte campus pour ce code, message neutre", async ({ page }) => {
   await page.goto("/connexion?espace=campus");
   await seConnecter(page, "campus", "awa@exemple.cm");
-  await expect(message(page)).toHaveText(/n'appartient à aucun campus/);
+  await expect(message(page)).toHaveText(/ne correspondent à aucun compte/);
+});
+
+test.describe("connexion campus avec code d'institution (RF-CPT-02)", () => {
+  test("même e-mail dans deux institutions : le code choisit le bon compte", async ({ page }) => {
+    await page.goto("/connexion?espace=campus");
+    await seConnecter(page, "campus", "homonyme@exemple.cm", "secret", "ensp");
+    await expect(page).toHaveURL("/institution");
+    await page.context().clearCookies();
+    await page.goto("/connexion?espace=campus");
+    await seConnecter(page, "campus", "homonyme@exemple.cm", "secret", "ISL");
+    await expect(page).toHaveURL("/campus");
+    const selections = (await journal()).journal.filter(e => e.chemin === "/api/auth/select-context");
+    expect(selections).toHaveLength(2);
+  });
+  test("code d'une institution où l'on n'a pas de compte : refusé sans le dire", async ({ page }) => {
+    await page.goto("/connexion?espace=campus");
+    await seConnecter(page, "campus", "campus@exemple.cm", "secret", "ENSP");
+    await expect(message(page)).toHaveText(/ne correspondent à aucun compte/);
+    expect((await journal()).journal.some(e => e.chemin === "/api/auth/select-context")).toBe(false);
+  });
+  test("code manquant : demandé", async ({ page }) => {
+    await page.goto("/connexion?espace=campus");
+    await seConnecter(page, "campus", "campus@exemple.cm", "secret", "");
+    await expect(message(page)).toHaveText(/Renseignez tous les champs/);
+  });
 });
 
 test("espace privé sans session : connexion, puis retour à la page demandée", async ({ page }) => {
@@ -59,10 +84,28 @@ test("relais /api/te : jeton et institution ajoutés par le serveur ; chemins ho
   expect(await page.evaluate(async () => (await fetch("/api/te/actuator/env")).status)).toBe(403);
 });
 
-test("BFF Kernel : la connexion directe depuis le navigateur est refusée", async ({ request }) => {
-  const r = await request.post("/api/kernel/api/auth/login", { data: { principal: "awa@exemple.cm", password: "secret" } });
-  expect(r.status()).toBe(403);
-  expect((await r.json()).errorCode).toBe("PATH_NOT_ALLOWED");
+test("le navigateur n'atteint jamais le Kernel : plus de relais /api/kernel", async ({ request }) => {
+  // Revue M1 : ces requêtes arrivaient au Kernel avec la clé de l'application.
+  for (const [methode, chemin] of [
+    ["GET", "/api/kernel/api/files/123/signed-url"],
+    ["POST", "/api/kernel/api/notifications/deliveries"],
+    ["POST", "/api/kernel/api/auth/login"]
+  ] as const) {
+    const r = await request.fetch(chemin, { method: methode, data: methode === "POST" ? {} : undefined });
+    expect(r.status(), chemin).toBe(404);
+  }
+  const atteints = (await journal()).journal.filter(e => e.service === "kernel" && /\/api\/(files|notifications)/.test(e.chemin));
+  expect(atteints).toEqual([]);
+});
+
+test("le tenant envoyé au Kernel est toujours celui du serveur, jamais celui du navigateur", async ({ page }) => {
+  await page.setExtraHTTPHeaders({ "x-tenant-id": "tenant-pirate", "x-api-key": "cle-pirate" });
+  await page.goto("/connexion?suite=%2Fcompte");
+  await seConnecter(page, "public", "awa@exemple.cm");
+  await expect(page).toHaveURL("/compte");
+  const appels = (await journal()).journal.filter(e => e.service === "kernel");
+  expect(appels.length).toBeGreaterThan(1); // connexion et profil
+  for (const appel of appels) expect(appel).toMatchObject({ tenant: "t", cleApi: "cle-de-test" });
 });
 
 test("compte dans deux institutions : choix du campus, puis navigation de l'administrateur", async ({ page }) => {
@@ -95,4 +138,18 @@ test("interface en anglais (cookie de langue)", async ({ page, context }) => {
   await page.goto("/connexion");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
+test("redirection après connexion : une adresse externe déguisée est ignorée", async ({ page }) => {
+  // Attaque reproduite en revue : « /%09/site » devient « //site » une fois la tabulation retirée.
+  // Le site pirate est intercepté : si la redirection y mène, la page « PIRATE » s'affiche.
+  await page.route(url => url.hostname === "evil.example", route => route.fulfill({ status: 200, contentType: "text/html", body: "<h1>PIRATE</h1>" }));
+  for (const suite of ["/%09/evil.example/x", "/%0a/evil.example/x", "%2F%2Fevil.example%2Fx", "/%5Cevil.example/x"]) {
+    await page.context().clearCookies();
+    await page.goto(`/connexion?suite=${suite}`);
+    await seConnecter(page, "public", "awa@exemple.cm");
+    await expect(page, suite).not.toHaveURL(/\/connexion/);
+    expect(new URL(page.url()).host, suite).toBe("localhost:3107");
+    await expect(page.getByText("PIRATE")).toHaveCount(0);
+  }
 });

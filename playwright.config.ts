@@ -1,8 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * Tests de bout en bout : l'application construite (`next build`), un faux Kernel et une fausse
- * API (tests/e2e/faux-services.mjs). Lancer : `npm run test:e2e`.
+ * Tests de bout en bout : le serveur standalone de `next build` (celui que déploie le Dockerfile),
+ * un faux Kernel et une fausse API (tests/e2e/faux-services.mjs). Lancer : `npm run test:e2e`.
  * Navigateur : Chromium de Playwright (`npx playwright install chromium`), ou le Chrome installé
  * avec PLAYWRIGHT_CHANNEL=chrome.
  */
@@ -23,10 +23,12 @@ export default defineConfig({
   webServer: [
     { command: "node tests/e2e/faux-services.mjs", url: "http://localhost:9101/_test/journal", reuseExistingServer: false },
     {
-      command: `npx next start -p ${PORT}`,
+      command: "node tests/e2e/demarrer-standalone.mjs",
       url: `http://localhost:${PORT}/connexion`,
       reuseExistingServer: false,
       env: {
+        PORT: String(PORT),
+        HOSTNAME: "0.0.0.0",
         KERNEL_BASE_URL: "http://localhost:9101",
         KERNEL_CLIENT_ID: "teaching-education-web-test",
         KERNEL_API_KEY: "cle-de-test",

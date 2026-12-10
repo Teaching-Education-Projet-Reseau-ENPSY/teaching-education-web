@@ -8,10 +8,19 @@ import type { RoleCampus } from "@/session/moi";
 
 export const MOT_DE_PASSE_MIN = 8;
 
-/** N'accepte qu'une adresse interne (« /campus/notes »), jamais « //site », « /\site » ni « https://… ». */
+/**
+ * N'accepte qu'une adresse interne (« /campus/notes »). L'adresse est RÉSOLUE comme le ferait le
+ * navigateur, puis son origine est comparée : « //site », « /\\site », « /<tabulation>/site » ou
+ * « /%09/site » (le navigateur retire tabulations et retours à la ligne) sont refusés.
+ */
 export function suiteSure(valeur: unknown): string | null {
-  const s = typeof valeur === "string" ? valeur : "";
-  return s.startsWith("/") && !s.startsWith("//") && !s.startsWith("/\\") ? s : null;
+  if (typeof valeur !== "string" || !valeur.startsWith("/")) return null;
+  try {
+    const u = new URL(valeur, "http://local.invalid");
+    return u.origin === "http://local.invalid" ? u.pathname + u.search + u.hash : null;
+  } catch {
+    return null;
+  }
 }
 
 export type ErreurConnexion = "champsManquants" | "identifiantsIncorrects" | "bloque" | "refuse" | "indisponible" | "aucunCampus" | "campusIndisponible";
@@ -61,4 +70,34 @@ export function erreurChangementMotDePasse(e: unknown): "actuelIncorrect" | "ref
   if (e.status === 401 || e.status === 403) return "actuelIncorrect";
   if (/current|actuel|incorrect|invalid credential|wrong|bad credential/i.test(`${e.code} ${e.message}`)) return "actuelIncorrect";
   return "refuse";
+}
+
+/** Contexte de connexion renvoyé par POST /api/auth/discover-contexts (un par compte du Kernel). */
+export type ContexteConnexion = {
+  contextId: string;
+  organizations?: { organizationId?: string | null; organizationCode?: string | null }[] | null;
+};
+
+/**
+ * Connexion campus (CU53, RF-CPT-02) : deux comptes campus peuvent avoir le même e-mail dans deux
+ * institutions. Le code d'institution saisi désigne l'organisation Kernel de l'institution : on
+ * garde le seul contexte qui y donne accès. Aucun, ou plusieurs (ambigu) : null.
+ */
+export function contexteCampus(contextes: readonly ContexteConnexion[], codeInstitution: string): { contextId: string; organizationId: string } | null {
+  const code = codeInstitution.trim().toUpperCase();
+  if (!code) return null;
+  const trouves = contextes.flatMap(c => (c.organizations ?? [])
+    .filter(o => o.organizationId && o.organizationCode?.trim().toUpperCase() === code)
+    .map(o => ({ contextId: c.contextId, organizationId: o.organizationId as string })));
+  return trouves.length === 1 ? trouves[0] : null;
+}
+
+/**
+ * L'accord donné à l'inscription vaut pour la politique en vigueur s'il lui est postérieur
+ * (la page d'inscription affichait alors cette version).
+ */
+export function accordInscriptionValable(accordLe: string | undefined, enVigueurDepuis: string): boolean {
+  if (!accordLe) return false;
+  const accord = Date.parse(accordLe), vigueur = Date.parse(enVigueurDepuis);
+  return Number.isFinite(accord) && Number.isFinite(vigueur) && accord >= vigueur;
 }

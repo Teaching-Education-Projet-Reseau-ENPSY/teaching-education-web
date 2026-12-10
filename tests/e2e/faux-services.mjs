@@ -4,9 +4,11 @@
 //
 // Comptes de test (mot de passe « secret ») :
 //   awa@exemple.cm     compte public (sans campus)
-//   campus@exemple.cm  compte campus, une institution (étudiant)
-//   multi@exemple.cm   compte campus, deux institutions (formateur ; administrateur)
+//   campus@exemple.cm   compte campus de l'ISL (étudiant)            — code ISL
+//   multi@exemple.cm    compte campus membre de deux institutions     — code ISL
+//   homonyme@exemple.cm DEUX comptes campus, même e-mail : ISL (étudiant) et ENSP (administrateur)
 //   bloque@exemple.cm  connexion bloquée (429)
+//   nouveau@exemple.cm compte public SANS consentement enregistré (contrat comptes.yaml)
 import http from "node:http";
 import fs from "node:fs";
 
@@ -17,6 +19,12 @@ const INSTITUTION_2 = "22222222-bbbb-4bbb-8bbb-000000000002";
 const journal = [];
 const violations = [];
 let dureeJeton = 3600;
+// Module comptes (contrat comptes.yaml) : politique en vigueur et consentements enregistrés.
+const POLITIQUE = { version: "2026-12", enVigueurDepuis: "2026-12-01" };
+const COMPTES_PUBLICS = new Set(["u-public", "u-nouveau"]);
+const consentements = new Map();
+const consentementsInitiaux = () => { consentements.clear(); consentements.set("u-public", { id: "c-1", document: "POLITIQUE_CONFIDENTIALITE", version: POLITIQUE.version, accepteLe: "2026-12-02T10:00:00Z" }); };
+consentementsInitiaux();
 
 const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
 const jeton = (sub, duree) => `${b64({ alg: "none" })}.${b64({ sub, email: `${sub}@exemple.cm`, preferredUsername: sub, tenantId: "t", exp: Math.floor(Date.now() / 1000) + duree })}.sig`;
@@ -36,7 +44,16 @@ function ecartContrat(chemin, corps) {
 function sujetDuJeton(req) {
   try { return JSON.parse(Buffer.from((req.headers.authorization ?? "").split(".")[1] ?? "", "base64url").toString()).sub; } catch { return null; }
 }
-const sujet = principal => ({ "awa@exemple.cm": "u-public", "campus@exemple.cm": "u-campus", "multi@exemple.cm": "u-multi" })[principal];
+/** Comptes du Kernel par identifiant : un contexte par compte, avec ses organisations. */
+const ORG = { ISL: { organizationId: "org-isl", organizationCode: "ISL" }, ENSP: { organizationId: "org-ensp", organizationCode: "ENSP" } };
+const CONTEXTES = {
+  "awa@exemple.cm": [{ contextId: "c-awa", sub: "u-public", organizations: [] }],
+  "nouveau@exemple.cm": [{ contextId: "c-nouveau", sub: "u-nouveau", organizations: [] }],
+  "campus@exemple.cm": [{ contextId: "c-campus", sub: "u-campus", organizations: [ORG.ISL] }],
+  "multi@exemple.cm": [{ contextId: "c-multi", sub: "u-multi", organizations: [ORG.ISL, ORG.ENSP] }],
+  "homonyme@exemple.cm": [{ contextId: "c-hom-isl", sub: "u-hom-isl", organizations: [ORG.ISL] }, { contextId: "c-hom-ensp", sub: "u-hom-ensp", organizations: [ORG.ENSP] }]
+};
+const sujet = principal => ({ "nouveau@exemple.cm": "u-nouveau", "awa@exemple.cm": "u-public", "campus@exemple.cm": "u-campus", "multi@exemple.cm": "u-multi" })[principal];
 
 // ------------------------------------------------------------------ faux Kernel
 http.createServer(async (req, res) => {
@@ -45,7 +62,7 @@ http.createServer(async (req, res) => {
   // Points de contrôle des tests (hors contrat).
   if (chemin === "/_test/journal") return json(res, 200, { journal, violations });
   if (chemin === "/_test/duree-jeton") { dureeJeton = corps.secondes; return json(res, 200, {}); }
-  if (chemin === "/_test/reinitialiser") { journal.length = 0; violations.length = 0; dureeJeton = 3600; return json(res, 200, {}); }
+  if (chemin === "/_test/reinitialiser") { journal.length = 0; violations.length = 0; dureeJeton = 3600; consentementsInitiaux(); return json(res, 200, {}); }
 
   journal.push({ service: "kernel", chemin, cleApi: req.headers["x-api-key"] ?? null, tenant: req.headers["x-tenant-id"] ?? null });
   if (!req.headers["x-api-key"] || !req.headers["x-client-id"] || !req.headers["x-tenant-id"]) return ko(res, 401, "Application non identifiée");
@@ -58,6 +75,17 @@ http.createServer(async (req, res) => {
       const sub = sujet(corps.principal);
       if (!sub || corps.password !== "secret") return ko(res, 401, "Bad credentials", "INVALID_CREDENTIALS");
       return ok(res, { accessToken: jeton(sub, dureeJeton), refreshToken: `rt-${sub}`, expiresInSeconds: dureeJeton, refreshExpiresInSeconds: 86400 });
+    }
+    case "/api/auth/discover-contexts": {
+      if (corps.principal === "bloque@exemple.cm") return ko(res, 429, "Trop de tentatives");
+      const contextes = CONTEXTES[corps.principal];
+      if (!contextes || corps.password !== "secret") return ko(res, 401, "Bad credentials", "INVALID_CREDENTIALS");
+      return ok(res, { selectionToken: `sel:${corps.principal}`, expiresInSeconds: 300, contexts: contextes.map(c => ({ contextId: c.contextId, organizations: c.organizations })) });
+    }
+    case "/api/auth/select-context": {
+      const contexte = (CONTEXTES[String(corps.selectionToken).replace(/^sel:/, "")] ?? []).find(c => c.contextId === corps.contextId);
+      if (!contexte || (corps.organizationId && !contexte.organizations.some(o => o.organizationId === corps.organizationId))) return ko(res, 400, "Invalid selection");
+      return ok(res, { accessToken: jeton(contexte.sub, dureeJeton), refreshToken: `rt-${contexte.sub}`, expiresInSeconds: dureeJeton, refreshExpiresInSeconds: 86400 });
     }
     case "/api/auth/refresh": {
       const sub = String(corps.refreshToken).replace(/^rt-/, "");
@@ -98,11 +126,34 @@ http.createServer(async (req, res) => {
   let sub = null;
   try { sub = JSON.parse(Buffer.from(auth.split(".")[1] ?? "", "base64url").toString()).sub; } catch { /* jeton absent */ }
   if (!sub) return json(res, 401, { success: false, status: 401, error: "Unauthorized", code: "NON_AUTHENTIFIE", message: "Jeton absent.", timestamp: new Date().toISOString() });
+  const erreurApi = (status, code, message) => json(res, status, { success: false, status, error: code, code, message, timestamp: new Date().toISOString() });
+  if (req.url.startsWith("/api/comptes/")) {
+    if (!COMPTES_PUBLICS.has(sub)) return erreurApi(403, "COMPTE_CAMPUS", "Réservé aux comptes publics.");
+    if (req.url === "/api/comptes/moi" && req.method === "GET") {
+      const dernier = consentements.get(sub) ?? null;
+      return json(res, 200, { id: sub, email: `${sub}@exemple.cm`, consentementRequis: dernier?.version !== POLITIQUE.version, politiqueEnVigueur: POLITIQUE, dernierConsentement: dernier, suppression: null });
+    }
+    if (req.url === "/api/comptes/moi/consentements" && req.method === "POST") {
+      const corps = await lire(req);
+      const cles = Object.keys(corps).sort().join(",");
+      if (cles !== "document,version" || corps.document !== "POLITIQUE_CONFIDENTIALITE") {
+        violations.push({ chemin: req.url, contrat: "comptes.yaml", corps }); return erreurApi(400, "REQUETE_INVALIDE", "Corps non conforme.");
+      }
+      if (corps.version !== POLITIQUE.version) return erreurApi(409, "POLITIQUE_PERIMEE", "Version périmée.");
+      const existant = consentements.get(sub);
+      if (existant?.version === corps.version) return json(res, 200, existant);
+      const c = { id: `c-${consentements.size + 1}`, document: corps.document, version: corps.version, accepteLe: new Date().toISOString() };
+      consentements.set(sub, c);
+      return json(res, 201, c);
+    }
+  }
   if (req.url === "/api/moi") {
     const institutions = {
       "u-public": [],
       "u-campus": [{ institutionId: INSTITUTION_1, roles: ["ETUDIANT"] }],
-      "u-multi": [{ institutionId: INSTITUTION_1, roles: ["FORMATEUR"] }, { institutionId: INSTITUTION_2, roles: ["ADMINISTRATEUR"] }]
+      "u-multi": [{ institutionId: INSTITUTION_1, roles: ["FORMATEUR"] }, { institutionId: INSTITUTION_2, roles: ["ADMINISTRATEUR"] }],
+      "u-hom-isl": [{ institutionId: INSTITUTION_1, roles: ["ETUDIANT"] }],
+      "u-hom-ensp": [{ institutionId: INSTITUTION_2, roles: ["ADMINISTRATEUR"] }]
     }[sub] ?? [];
     return json(res, 200, { id: sub, email: `${sub}@exemple.cm`, nomUtilisateur: sub, institutions, rolesPlateforme: [] });
   }

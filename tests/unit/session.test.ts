@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cheminApiAutorise } from "@/api/config";
-import { allowedPathPrefixes, isPathAllowed } from "@/kernel/server/kernelProxy";
 import { contenuJeton, expirationJeton } from "@/session/jetons";
 import { doitRenouveler, estChargementPage, estEspacePrive } from "@/session/renouvellement";
 import { dansSecondes, jeton } from "./outils";
@@ -43,22 +42,6 @@ describe("doitRenouveler (proxy)", () => {
 describe("espaces privés", () => {
   it.each(["/campus", "/campus/notes", "/institution/membres", "/choix-campus"])("%s exige une session", (c) => expect(estEspacePrive(c)).toBe(true));
   it.each(["/", "/catalogue", "/connexion", "/campusx", "/socle-campus"])("%s reste public", (c) => expect(estEspacePrive(c)).toBe(false));
-});
-
-describe("BFF Kernel : liste blanche", () => {
-  it("par défaut : fichiers et notifications seulement ; la connexion n'y est pas", () => {
-    vi.stubEnv("KERNEL_ALLOWED_PATH_PREFIXES", "");
-    expect(allowedPathPrefixes()).toEqual(["api/files/", "api/notifications/"]);
-    expect(isPathAllowed("api/files/123/signed-url")).toBe(true);
-    expect(isPathAllowed("api/notifications/inbox")).toBe(true);
-    expect(isPathAllowed("api/auth/login")).toBe(false);
-    expect(isPathAllowed("api/organizations")).toBe(false);
-    expect(isPathAllowed("api/administration/users")).toBe(false);
-  });
-  it("refuse la remontée de chemin et une liste vide", () => {
-    expect(isPathAllowed("api/files/../administration/users")).toBe(false);
-    expect(isPathAllowed("api/files/x", [])).toBe(false);
-  });
 });
 
 describe("relais /api/te vers notre API", () => {

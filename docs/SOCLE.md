@@ -23,7 +23,7 @@ src/
   navigation/navigation.ts   liens selon le rôle : ajoutez-y vos écrans
   i18n/fr, i18n/en           textes de l'interface
   session/moi.ts             type de GET /api/moi (rôles par institution)
-  kernel/                    clients Kernel et BFF (fichiers, notifications) ; la connexion passe par features/comptes
+  kernel/server/             appels au Kernel côté serveur (kernelServeur.ts) ; le navigateur n'appelle jamais le Kernel
   theme/globals.css          TOUS les tokens (couleurs, rayons, typo), clair et sombre
 ```
 
@@ -42,9 +42,10 @@ Toute modification hors de `features/<votre module>/` et de vos pages se propose
   - composant client : `const { t } = useTraduction()` (`@/i18n/client`).
 - **Accessibilité** : un `h1` par page (`EnTetePage`), libellés sur tous les champs, `aria-label`
   sur les boutons à icône seule, focus visible conservé.
-- **Appels réseau** : le métier passe par **notre API** (`teaching-education-api`), jamais par le
-  Kernel. Le BFF `/api/kernel/…` n'autorise que `api/files/` et `api/notifications/`
-  (`KERNEL_ALLOWED_PATH_PREFIXES`).
+- **Appels réseau** : le navigateur n'appelle **jamais** le Kernel. Le métier, les fichiers et les
+  notifications passent par **notre API** (`/api/te/…`, par exemple `/api/te/api/plateforme/…` pour
+  la façade de M9), qui vérifie les droits et l'isolation. Les seuls appels directs au Kernel sont
+  faits par le serveur Next (connexion, profil), avec `KERNEL_TENANT_ID` comme seul tenant.
 
 ## Session et appels à l'API
 
@@ -68,6 +69,15 @@ dans `X-Institution-Id`.
 
 Variable d'environnement : `TE_API_URL` (adresse de l'API vue par le serveur Next).
 
+Connexion campus : code d'institution, identifiant et mot de passe. Le Kernel distingue deux comptes
+campus qui ont le même e-mail : `POST /api/auth/discover-contexts` renvoie un contexte par compte
+(avec ses organisations), puis `POST /api/auth/select-context` ouvre la session sur celui dont
+l'organisation a le code saisi (`organizationCode`).
+
+Consentement (contrat `comptes.yaml`) : à la connexion d'un compte public, `GET /api/comptes/moi` ;
+si `consentementRequis`, l'accord donné à l'inscription (cookie daté) est enregistré par
+`POST /api/comptes/moi/consentements`, sinon l'utilisateur passe par `/consentement`.
+
 ## Tests
 
 | Commande | Quoi | Où |
@@ -90,5 +100,5 @@ comme `features/comptes/regles.ts` ou `session/renouvellement.ts`.
 
 ```bash
 npm run typecheck && npm run lint && npm test && npm run build
-npm run test:e2e
+npx playwright test        # ce que lance la CI, sur le build ci-dessus (ou npm run test:e2e)
 ```

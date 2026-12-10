@@ -23,7 +23,7 @@ export function doitRenouveler(acces: string | undefined, renouvellement: string
 }
 
 /** Espaces réservés à un utilisateur connecté (les droits fins restent vérifiés par l'API). */
-export const ESPACES_PRIVES = ["/campus", "/institution", "/choix-campus", "/compte"];
+export const ESPACES_PRIVES = ["/campus", "/institution", "/choix-campus", "/compte", "/consentement"];
 
 export function estEspacePrive(chemin: string): boolean {
   return ESPACES_PRIVES.some(e => chemin === e || chemin.startsWith(`${e}/`));

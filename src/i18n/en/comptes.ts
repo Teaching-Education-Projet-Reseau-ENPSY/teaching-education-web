@@ -7,6 +7,8 @@ export const comptes: Dictionnaire["comptes"] = {
     ongletPublic: "Public account",
     ongletCampus: "Campus account",
     email: "Email",
+    codeInstitution: "Institution code",
+    aideCode: "The short code given by your institution, for example ISL.",
     identifiantCampus: "Email or student ID",
     aideCampus: "Use the identifier from your institution's invitation.",
     motDePasse: "Password",
@@ -16,7 +18,7 @@ export const comptes: Dictionnaire["comptes"] = {
     creerCompte: "Create an account",
     seConnecter: "Sign in",
     connexionEnCours: "Signing in…",
-    champsManquants: "Enter your identifier and your password.",
+    champsManquants: "Fill in all the fields.",
     identifiantsIncorrects: "These credentials do not match any account. Check them or reset your password.",
     bloque: "Too many attempts. Sign-in is blocked for a few minutes; try again later.",
     refuse: "This account is suspended or blocked. Contact your institution or the platform administrators.",
@@ -126,6 +128,18 @@ export const comptes: Dictionnaire["comptes"] = {
       refuse: "This password was rejected. Choose a longer or more varied one.",
       indisponible: "The service is not responding. Try again in a moment."
     }
+  },
+  consentement: {
+    titre: "Privacy policy",
+    description: (version: string) => `To use your account, accept the privacy policy in force (version ${version}).`,
+    resume: [
+      "Your data is used to manage your account, your purchases and your access to courses.",
+      "It is never visible to other users and never sold.",
+      "You can export your data or delete your account at any time."
+    ],
+    accepter: "I accept",
+    refuser: "Decline and sign out",
+    erreur: "Your agreement could not be saved. Try again in a moment."
   },
   choixInstitution: {
     titre: "Choose a campus",

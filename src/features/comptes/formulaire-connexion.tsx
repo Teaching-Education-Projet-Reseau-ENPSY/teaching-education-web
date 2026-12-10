@@ -23,6 +23,14 @@ export function FormulaireConnexion({ suite, espaceInitial }: { suite?: string; 
     <form action={action} className="mt-4 space-y-4" noValidate>
       <input type="hidden" name="espace" value={e} />
       {suite && <input type="hidden" name="suite" value={suite} />}
+      {e === "campus" && (
+        <label className="block space-y-1 text-sm font-semibold">
+          {c.codeInstitution}
+          <Input name="codeInstitution" autoComplete="organization" required defaultValue={etat?.codeInstitution}
+            className="h-11 uppercase" aria-describedby="aide-code" aria-invalid={etat?.erreur ? true : undefined} />
+          <span id="aide-code" className="block text-xs font-normal text-ink-2">{c.aideCode}</span>
+        </label>
+      )}
       <label className="block space-y-1 text-sm font-semibold">
         {e === "public" ? c.email : c.identifiantCampus}
         <Input name="principal" type={e === "public" ? "email" : "text"} autoComplete="username" required
