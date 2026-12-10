@@ -34,6 +34,34 @@ test("accord donné à l'inscription : enregistré automatiquement à la premiè
   expect(await cookies(page)).not.toHaveProperty("te_consentement_inscription");
 });
 
+test("ordinateur partagé : A s'inscrit, B se connecte — B passe par /consentement", async ({ page }) => {
+  // Revue M1 : l'accord de A ne doit jamais être enregistré au nom de B.
+  await page.goto("/inscription");
+  for (const [n, v] of Object.entries({ prenom: "Ali", nom: "Bello", email: "nouveau@exemple.cm", motDePasse: "motdepasse1", confirmation: "motdepasse1" })) await page.locator(`input[name="${n}"]`).fill(v);
+  await page.locator('input[name="politique"]').check();
+  await page.getByRole("button", { name: "Créer mon compte" }).click();
+  await expect(page).toHaveURL(/\/inscription\/verification/);
+  expect(JSON.parse(decodeURIComponent((await cookies(page)).te_consentement_inscription.value))).toMatchObject({ email: "nouveau@exemple.cm" });
+
+  await page.goto("/connexion");
+  await seConnecter(page, "public", "autre@exemple.cm");
+  await expect(page).toHaveURL("/consentement");
+  expect(await enregistrements()).toHaveLength(0);
+  expect(await cookies(page)).not.toHaveProperty("te_consentement_inscription");
+});
+
+test("l'accord d'inscription expire au bout de 24 heures", async ({ page }) => {
+  await page.goto("/inscription");
+  for (const [n, v] of Object.entries({ prenom: "Ali", nom: "Bello", email: "nouveau@exemple.cm", motDePasse: "motdepasse1", confirmation: "motdepasse1" })) await page.locator(`input[name="${n}"]`).fill(v);
+  await page.locator('input[name="politique"]').check();
+  await page.getByRole("button", { name: "Créer mon compte" }).click();
+  await expect(page).toHaveURL(/\/inscription\/verification/);
+  const c = (await cookies(page)).te_consentement_inscription;
+  const resteHeures = (c.expires - Date.now() / 1000) / 3600;
+  expect(resteHeures).toBeGreaterThan(23);
+  expect(resteHeures).toBeLessThanOrEqual(24);
+});
+
 test("sans accord connu : page de consentement, puis acceptation", async ({ page }) => {
   await page.goto("/connexion?suite=%2Fcompte");
   await seConnecter(page, "public", "nouveau@exemple.cm");

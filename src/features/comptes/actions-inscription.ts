@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { appelKernelServeur, ErreurKernel } from "@/kernel/server/kernelServeur";
 import { COOKIE_CONSENTEMENT_INSCRIPTION, DUREE_CONSENTEMENT_INSCRIPTION_S, optionsCookie } from "@/session/cookies";
-import { erreurInscription, erreurReinitialisation, libelleCompte, MOT_DE_PASSE_MIN } from "./regles";
+import { ecrireAccordInscription, erreurInscription, erreurReinitialisation, libelleCompte, MOT_DE_PASSE_MIN } from "./regles";
 
 /*
  * CU01 (créer un compte public, vérifier l'e-mail) et réinitialisation du mot de passe (CU53, 3a).
@@ -63,7 +63,8 @@ export async function inscrire(_etat: EtatInscription, f: FormData): Promise<Eta
   }
   // CU01, étape 5 : l'accord est daté ici, puis enregistré par notre API à la première connexion
   // (contrat comptes.yaml : POST /api/comptes/moi/consentements), le compte n'ayant pas encore de jeton.
-  (await cookies()).set(COOKIE_CONSENTEMENT_INSCRIPTION, new Date().toISOString(), optionsCookie(DUREE_CONSENTEMENT_INSCRIPTION_S));
+  // L'accord est lié à l'e-mail inscrit : il ne vaudra que pour ce compte.
+  (await cookies()).set(COOKIE_CONSENTEMENT_INSCRIPTION, ecrireAccordInscription(valeurs.email), optionsCookie(DUREE_CONSENTEMENT_INSCRIPTION_S));
   redirect(`/inscription/verification?email=${encodeURIComponent(valeurs.email)}`);
 }
 

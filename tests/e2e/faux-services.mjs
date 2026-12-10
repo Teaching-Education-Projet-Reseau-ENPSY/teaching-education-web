@@ -9,6 +9,7 @@
 //   homonyme@exemple.cm DEUX comptes campus, même e-mail : ISL (étudiant) et ENSP (administrateur)
 //   bloque@exemple.cm  connexion bloquée (429)
 //   nouveau@exemple.cm compte public SANS consentement enregistré (contrat comptes.yaml)
+//   autre@exemple.cm   autre compte public SANS consentement (ordinateur partagé)
 import http from "node:http";
 import fs from "node:fs";
 
@@ -21,13 +22,15 @@ const violations = [];
 let dureeJeton = 3600;
 // Module comptes (contrat comptes.yaml) : politique en vigueur et consentements enregistrés.
 const POLITIQUE = { version: "2026-12", enVigueurDepuis: "2026-12-01" };
-const COMPTES_PUBLICS = new Set(["u-public", "u-nouveau"]);
+const COMPTES_PUBLICS = new Set(["u-public", "u-nouveau", "u-autre"]);
 const consentements = new Map();
 const consentementsInitiaux = () => { consentements.clear(); consentements.set("u-public", { id: "c-1", document: "POLITIQUE_CONFIDENTIALITE", version: POLITIQUE.version, accepteLe: "2026-12-02T10:00:00Z" }); };
 consentementsInitiaux();
 
 const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
-const jeton = (sub, duree) => `${b64({ alg: "none" })}.${b64({ sub, email: `${sub}@exemple.cm`, preferredUsername: sub, tenantId: "t", exp: Math.floor(Date.now() / 1000) + duree })}.sig`;
+// Le jeton porte l'e-mail réel du compte, comme celui du Kernel (claim email).
+const EMAILS = { "u-public": "awa@exemple.cm", "u-nouveau": "nouveau@exemple.cm", "u-autre": "autre@exemple.cm", "u-campus": "campus@exemple.cm", "u-multi": "multi@exemple.cm", "u-hom-isl": "homonyme@exemple.cm", "u-hom-ensp": "homonyme@exemple.cm" };
+const jeton = (sub, duree) => `${b64({ alg: "none" })}.${b64({ sub, email: EMAILS[sub] ?? `${sub}@exemple.cm`, preferredUsername: sub, tenantId: "t", exp: Math.floor(Date.now() / 1000) + duree })}.sig`;
 const lire = req => new Promise(r => { let d = ""; req.on("data", c => (d += c)); req.on("end", () => { try { r(d ? JSON.parse(d) : {}); } catch { r({}); } }); });
 const json = (res, code, corps) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(corps)); };
 const ok = (res, data) => json(res, 200, { success: true, data });
@@ -49,11 +52,12 @@ const ORG = { ISL: { organizationId: "org-isl", organizationCode: "ISL" }, ENSP:
 const CONTEXTES = {
   "awa@exemple.cm": [{ contextId: "c-awa", sub: "u-public", organizations: [] }],
   "nouveau@exemple.cm": [{ contextId: "c-nouveau", sub: "u-nouveau", organizations: [] }],
+  "autre@exemple.cm": [{ contextId: "c-autre", sub: "u-autre", organizations: [] }],
   "campus@exemple.cm": [{ contextId: "c-campus", sub: "u-campus", organizations: [ORG.ISL] }],
   "multi@exemple.cm": [{ contextId: "c-multi", sub: "u-multi", organizations: [ORG.ISL, ORG.ENSP] }],
   "homonyme@exemple.cm": [{ contextId: "c-hom-isl", sub: "u-hom-isl", organizations: [ORG.ISL] }, { contextId: "c-hom-ensp", sub: "u-hom-ensp", organizations: [ORG.ENSP] }]
 };
-const sujet = principal => ({ "nouveau@exemple.cm": "u-nouveau", "awa@exemple.cm": "u-public", "campus@exemple.cm": "u-campus", "multi@exemple.cm": "u-multi" })[principal];
+const sujet = principal => ({ "autre@exemple.cm": "u-autre", "nouveau@exemple.cm": "u-nouveau", "awa@exemple.cm": "u-public", "campus@exemple.cm": "u-campus", "multi@exemple.cm": "u-multi" })[principal];
 
 // ------------------------------------------------------------------ faux Kernel
 http.createServer(async (req, res) => {

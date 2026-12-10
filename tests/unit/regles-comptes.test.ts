@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accordInscriptionValable, accueilCampus, contexteCampus, erreurChangementMotDePasse, erreurConnexion, erreurInscription, erreurReinitialisation, libelleCompte, suiteSure } from "@/features/comptes/regles";
+import { accordInscriptionValable, accueilCampus, ecrireAccordInscription, lireAccordInscription, contexteCampus, erreurChangementMotDePasse, erreurConnexion, erreurInscription, erreurReinitialisation, libelleCompte, suiteSure } from "@/features/comptes/regles";
 import { ErreurKernel } from "@/kernel/server/kernelServeur";
 
 const kernel = (status: number, message = "", code: string | null = null) => new ErreurKernel(status, code, message);
@@ -109,13 +109,22 @@ describe("contexteCampus : connexion campus avec code d'institution (RF-CPT-02)"
   });
 });
 
-describe("accordInscriptionValable : accord donné à l'inscription (contrat comptes.yaml)", () => {
-  it("vaut si donné après l'entrée en vigueur de la politique", () => {
-    expect(accordInscriptionValable("2026-12-09T10:00:00Z", "2026-12-01")).toBe(true);
+describe("accord donné à l'inscription (contrat comptes.yaml)", () => {
+  const accord = (email: string, le: string) => lireAccordInscription(ecrireAccordInscription(email, new Date(le)));
+  it("vaut pour le compte qui l'a donné, après l'entrée en vigueur de la politique", () => {
+    expect(accordInscriptionValable(accord("Nouveau@Exemple.cm", "2026-12-09T10:00:00Z"), "nouveau@exemple.cm", "2026-12-01")).toBe(true);
   });
-  it("ne vaut pas pour une politique plus récente, ni s'il manque ou est illisible", () => {
-    expect(accordInscriptionValable("2026-11-20T10:00:00Z", "2026-12-01")).toBe(false);
-    expect(accordInscriptionValable(undefined, "2026-12-01")).toBe(false);
-    expect(accordInscriptionValable("hier", "2026-12-01")).toBe(false);
+  it("ordinateur partagé : ne vaut JAMAIS pour un autre compte", () => {
+    expect(accordInscriptionValable(accord("a@exemple.cm", "2026-12-09T10:00:00Z"), "b@exemple.cm", "2026-12-01")).toBe(false);
+    expect(accordInscriptionValable(accord("a@exemple.cm", "2026-12-09T10:00:00Z"), null, "2026-12-01")).toBe(false);
+  });
+  it("ne vaut pas pour une politique plus récente que l'accord", () => {
+    expect(accordInscriptionValable(accord("a@exemple.cm", "2026-11-20T10:00:00Z"), "a@exemple.cm", "2026-12-01")).toBe(false);
+  });
+  it("cookie absent, illisible ou à l'ancien format (date seule) : aucun accord", () => {
+    expect(lireAccordInscription(undefined)).toBeNull();
+    expect(lireAccordInscription("pas du json")).toBeNull();
+    expect(lireAccordInscription("2026-12-09T10:00:00.000Z")).toBeNull();
+    expect(accordInscriptionValable(null, "a@exemple.cm", "2026-12-01")).toBe(false);
   });
 });

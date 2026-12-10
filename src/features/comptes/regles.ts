@@ -92,12 +92,34 @@ export function contexteCampus(contextes: readonly ContexteConnexion[], codeInst
   return trouves.length === 1 ? trouves[0] : null;
 }
 
+/** Accord donné à l'inscription, gardé dans un cookie httpOnly jusqu'à la première connexion. */
+export type AccordInscription = { email: string; le: string };
+
+const normaliser = (email: string) => email.trim().toLowerCase();
+
+export function ecrireAccordInscription(email: string, le: Date = new Date()): string {
+  return JSON.stringify({ email: normaliser(email), le: le.toISOString() } satisfies AccordInscription);
+}
+
+export function lireAccordInscription(valeur: string | undefined): AccordInscription | null {
+  if (!valeur) return null;
+  try {
+    const v: unknown = JSON.parse(valeur);
+    if (typeof v === "object" && v !== null && typeof (v as AccordInscription).email === "string" && typeof (v as AccordInscription).le === "string") {
+      return v as AccordInscription;
+    }
+  } catch { /* cookie illisible ou ancien format (date seule) : aucun accord */ }
+  return null;
+}
+
 /**
- * L'accord donné à l'inscription vaut pour la politique en vigueur s'il lui est postérieur
- * (la page d'inscription affichait alors cette version).
+ * L'accord donné à l'inscription vaut pour l'utilisateur connecté si et seulement si :
+ * - il a été donné par CE compte (même e-mail que le jeton) : sur un ordinateur partagé, B ne doit
+ *   pas hériter de l'accord de A ;
+ * - il est postérieur à l'entrée en vigueur de la politique (la page affichait alors cette version).
  */
-export function accordInscriptionValable(accordLe: string | undefined, enVigueurDepuis: string): boolean {
-  if (!accordLe) return false;
-  const accord = Date.parse(accordLe), vigueur = Date.parse(enVigueurDepuis);
-  return Number.isFinite(accord) && Number.isFinite(vigueur) && accord >= vigueur;
+export function accordInscriptionValable(accord: AccordInscription | null, emailJeton: string | null | undefined, enVigueurDepuis: string): boolean {
+  if (!accord || !emailJeton || normaliser(accord.email) !== normaliser(emailJeton)) return false;
+  const le = Date.parse(accord.le), vigueur = Date.parse(enVigueurDepuis);
+  return Number.isFinite(le) && Number.isFinite(vigueur) && le >= vigueur;
 }
