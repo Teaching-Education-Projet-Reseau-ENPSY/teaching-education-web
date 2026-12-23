@@ -1,14 +1,20 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { urlApi } from "./config";
 import { lireErreur } from "./erreurs";
 import { COOKIE_ACCES, COOKIE_INSTITUTION } from "@/session/cookies";
+import { cheminSortie, motifFermeture } from "@/session/fermeture";
 
 /**
  * Appel à NOTRE API depuis un composant serveur ou une Server Action.
  * Ajoute le jeton de l'utilisateur (cookie) et, pour les routes campus, X-Institution-Id.
  *
  *   const classes = await appelApi("/api/campus/classes", { schema: PageClasses, institution: true });
+ *
+ * Compte supprimé ou suspendu (403 COMPTE_SUPPRIME / COMPTE_SUSPENDU) : la session du cookie est
+ * fermée, par une redirection vers /api/auth/sortie. Dans un `catch`, appelez
+ * `unstable_rethrow(e)` (next/navigation) en premier pour ne pas avaler cette redirection.
  */
 export async function appelApi<T>(chemin: string, options: {
   schema: z.ZodType<T>;
@@ -16,7 +22,10 @@ export async function appelApi<T>(chemin: string, options: {
   corps?: unknown;
   /** Route d'un campus : envoie l'institution choisie (X-Institution-Id). */
   institution?: boolean;
-  /** Jeton explicite (juste après la connexion, avant que le cookie soit relu). */
+  /**
+   * Jeton explicite (juste après la connexion, avant que le cookie existe). Aucune session n'est
+   * alors ouverte : un refus COMPTE_SUPPRIME / COMPTE_SUSPENDU est levé tel quel, à l'appelant de le traiter.
+   */
   jeton?: string;
 }): Promise<T> {
   const magasin = await cookies();
@@ -36,7 +45,12 @@ export async function appelApi<T>(chemin: string, options: {
     cache: "no-store",
     signal: AbortSignal.timeout(10_000)
   });
-  if (!reponse.ok) throw await lireErreur(reponse);
+  if (!reponse.ok) {
+    const erreur = await lireErreur(reponse);
+    const motif = options.jeton === undefined ? motifFermeture(erreur) : null;
+    if (motif) redirect(cheminSortie(motif));
+    throw erreur;
+  }
   if (reponse.status === 204) return options.schema.parse(undefined);
   return options.schema.parse(await reponse.json());
 }

@@ -45,6 +45,17 @@ export const comptes = {
     refuser: "Refuser et me déconnecter",
     erreur: "L'accord n'a pas pu être enregistré. Réessayez dans un instant."
   },
+  fermeture: {
+    supprime: {
+      titre: "Ce compte a été supprimé",
+      texte: "Vous avez été déconnecté. Vos commandes, factures et certificats sont conservés sans vos données personnelles. Ce compte ne peut plus être utilisé sur Teaching/Education."
+    },
+    suspendu: {
+      titre: "Ce compte est suspendu",
+      texte: "Vous avez été déconnecté. Pour en connaître la raison ou demander son rétablissement, contactez votre institution ou l'administration de la plateforme."
+    },
+    accueil: "Retour à l'accueil"
+  },
   choixInstitution: {
     titre: "Choisir un campus",
     description: "Votre compte appartient à plusieurs institutions. Choisissez celle où vous voulez travailler ; vous pourrez en changer plus tard.",

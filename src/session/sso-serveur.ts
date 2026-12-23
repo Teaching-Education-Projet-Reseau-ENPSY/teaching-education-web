@@ -4,8 +4,10 @@ import { destinationApresConnexion } from "@/features/comptes/regles";
 import { appelApi } from "@/api/serveur";
 import type { SsoTokens } from "@/kernel/server/yowauth-sso";
 import { COOKIE_ACCES, COOKIE_INSTITUTION, COOKIE_RENOUVELLEMENT, COOKIE_TENANT, optionsCookie } from "./cookies";
-import { jetonsSso } from "./jetons";
+import { motifFermeture, pageFermeture } from "./fermeture";
+import { deconnexionKernel, jetonsSso } from "./jetons";
 import { Moi } from "./moi";
+import { adresseSortie } from "./sso";
 
 /**
  * Redirection RELATIVE : derrière Traefik, l'adresse de la requête peut être interne
@@ -24,7 +26,14 @@ export async function ouvrirSession(tokens: SsoTokens, suite: string | null): Pr
   let institutions: Moi["institutions"] | null = null;
   try {
     institutions = (await appelApi("/api/moi", { schema: Moi, jeton: jetons.acces })).institutions;
-  } catch {
+  } catch (e) {
+    // Compte supprimé ou suspendu : aucune session. Les jetons émis sont révoqués, puis la sortie
+    // de YowAuth ferme la session du portail (sinon « Se connecter » rouvrirait aussitôt ce compte).
+    const motif = motifFermeture(e);
+    if (motif) {
+      if (jetons.renouvellement) await deconnexionKernel(jetons.acces, jetons.renouvellement, tokens.tenantId);
+      return redirectionLocale(adresseSortie(pageFermeture(motif)));
+    }
     // API injoignable : on continue comme un compte public ; le campus revérifiera à l'entrée.
   }
   const estCampus = (institutions ?? []).some(i => i.roles.length > 0);

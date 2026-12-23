@@ -1,4 +1,4 @@
-import { SsoError, type PendingLogin, type YowAuthSsoConfig } from "@/kernel/server/yowauth-sso";
+import { logoutUrl, SsoError, type PendingLogin, type YowAuthSsoConfig } from "@/kernel/server/yowauth-sso";
 import { suiteSure } from "@/features/comptes/regles";
 
 /*
@@ -47,6 +47,19 @@ export function configSso(env: Record<string, string | undefined> = process.env)
 /** Adresse publique du web, tirée de l'adresse de retour déclarée (retour après déconnexion). */
 export function origineWeb(config: YowAuthSsoConfig): string {
   return new URL(config.redirectUri).origin;
+}
+
+/**
+ * Après la fermeture de la session locale : passer par la sortie de YowAuth, qui ferme aussi la
+ * session du portail, puis revenir sur `chemin` de notre site. Sans configuration SSO, `chemin`.
+ */
+export function adresseSortie(chemin: string, env: Record<string, string | undefined> = process.env): string {
+  try {
+    const config = configSso(env);
+    return logoutUrl(config, `${origineWeb(config)}${chemin}`);
+  } catch {
+    return chemin;
+  }
 }
 
 export type Attente = PendingLogin & { suite: string | null };

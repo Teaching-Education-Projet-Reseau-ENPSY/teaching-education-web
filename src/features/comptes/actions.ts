@@ -1,12 +1,11 @@
 "use server";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { ErreurAppelApi } from "@/api/erreurs";
-import { logoutUrl } from "@/kernel/server/yowauth-sso";
 import { COOKIE_ACCES, COOKIE_INSTITUTION, COOKIE_RENOUVELLEMENT, COOKIE_TENANT, COOKIES_SESSION, optionsCookie } from "@/session/cookies";
 import { deconnexionKernel } from "@/session/jetons";
 import { moi } from "@/session/serveur";
-import { configSso, origineWeb } from "@/session/sso";
+import { adresseSortie } from "@/session/sso";
 import { consentir } from "./api-comptes";
 import { accueilCampus, suiteSure } from "./regles";
 
@@ -36,14 +35,7 @@ export async function deconnecter(): Promise<void> {
   const renouvellement = magasin.get(COOKIE_RENOUVELLEMENT)?.value;
   if (renouvellement) await deconnexionKernel(magasin.get(COOKIE_ACCES)?.value, renouvellement, magasin.get(COOKIE_TENANT)?.value);
   for (const nom of COOKIES_SESSION) magasin.delete(nom);
-  let sortie = "/";
-  try {
-    const config = configSso();
-    sortie = logoutUrl(config, `${origineWeb(config)}/`);
-  } catch {
-    // SSO non configuré : la session locale est fermée, on reste sur le site.
-  }
-  redirect(sortie);
+  redirect(adresseSortie("/"));
 }
 
 /** Page /consentement : acceptation de la politique en vigueur (contrat comptes.yaml). */
@@ -54,6 +46,8 @@ export async function accepterPolitique(formulaire: FormData): Promise<void> {
   try {
     await consentir(version);
   } catch (e) {
+    // Compte supprimé ou suspendu : appelApi redirige vers la fermeture de session.
+    unstable_rethrow(e);
     // 409 POLITIQUE_PERIMEE : la politique a changé entre l'affichage et l'envoi ; on réaffiche.
     if (e instanceof ErreurAppelApi && e.code === "POLITIQUE_PERIMEE") redirect(retour);
     redirect(`${retour}${suite ? "&" : "?"}erreur=1`);

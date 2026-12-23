@@ -8,6 +8,10 @@ type Journal = { journal: Entree[]; violations: unknown[] };
 export async function journal(): Promise<Journal> {
   return (await fetch(`${KERNEL}/_test/journal`)).json();
 }
+/** Ferme (COMPTE_SUPPRIME, COMPTE_SUSPENDU) ou rouvre (null) un compte côté fausse API. */
+export async function etatCompte(sub: string, code: "COMPTE_SUPPRIME" | "COMPTE_SUSPENDU" | null) {
+  await fetch(`${KERNEL}/_test/etat-compte`, { method: "POST", body: JSON.stringify({ sub, code }) });
+}
 export async function dureeJeton(secondes: number) {
   await fetch(`${KERNEL}/_test/duree-jeton`, { method: "POST", body: JSON.stringify({ secondes }) });
 }

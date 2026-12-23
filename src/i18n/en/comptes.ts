@@ -47,6 +47,17 @@ export const comptes: Dictionnaire["comptes"] = {
     refuser: "Decline and sign out",
     erreur: "Your agreement could not be saved. Try again in a moment."
   },
+  fermeture: {
+    supprime: {
+      titre: "This account has been deleted",
+      texte: "You have been signed out. Your orders, invoices and certificates are kept without your personal data. This account can no longer be used on Teaching/Education."
+    },
+    suspendu: {
+      titre: "This account is suspended",
+      texte: "You have been signed out. To find out why or to ask for it to be restored, contact your institution or the platform administration."
+    },
+    accueil: "Back to home"
+  },
   choixInstitution: {
     titre: "Choose a campus",
     description: "Your account belongs to several institutions. Choose the one you want to work in; you can switch later.",

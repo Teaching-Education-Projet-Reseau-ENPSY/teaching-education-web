@@ -36,6 +36,8 @@ const COMPTES_PUBLICS = new Set(["u-public", "u-nouveau"]);
 const consentements = new Map();
 const consentementsInitiaux = () => { consentements.clear(); consentements.set("u-public", { id: "c-1", document: "POLITIQUE_CONFIDENTIALITE", version: POLITIQUE.version, accepteLe: "2026-12-02T10:00:00Z" }); };
 consentementsInitiaux();
+/** Comptes refusés par l'API comme par ses filtres de sécurité : sub → COMPTE_SUPPRIME | COMPTE_SUSPENDU. */
+const comptesFermes = new Map();
 /** Codes d'autorisation émis par le portail : code → { sub, challenge, client, retour, utilise }. */
 const codes = new Map();
 
@@ -101,7 +103,8 @@ http.createServer(async (req, res) => {
   // Points de contrôle des tests (hors contrat).
   if (chemin === "/_test/journal") return json(res, 200, { journal, violations });
   if (chemin === "/_test/duree-jeton") { dureeJeton = corps.secondes; return json(res, 200, {}); }
-  if (chemin === "/_test/reinitialiser") { journal.length = 0; violations.length = 0; dureeJeton = 3600; codes.clear(); consentementsInitiaux(); return json(res, 200, {}); }
+  if (chemin === "/_test/etat-compte") { if (corps.code) comptesFermes.set(corps.sub, corps.code); else comptesFermes.delete(corps.sub); return json(res, 200, {}); }
+  if (chemin === "/_test/reinitialiser") { journal.length = 0; violations.length = 0; dureeJeton = 3600; codes.clear(); comptesFermes.clear(); consentementsInitiaux(); return json(res, 200, {}); }
 
   journal.push({ service: "kernel", chemin, cleApi: req.headers["x-api-key"] ?? null, tenant: req.headers["x-tenant-id"] ?? null });
   if (chemin === "/oauth2/token" && req.method === "POST") return echangerCode(req, res, brut);
@@ -166,6 +169,8 @@ http.createServer(async (req, res) => {
   try { sub = JSON.parse(Buffer.from(auth.split(".")[1] ?? "", "base64url").toString()).sub; } catch { /* jeton absent */ }
   if (!sub) return json(res, 401, { success: false, status: 401, error: "Unauthorized", code: "NON_AUTHENTIFIE", message: "Jeton absent.", timestamp: new Date().toISOString() });
   const erreurApi = (status, code, message) => json(res, status, { success: false, status, error: code, code, message, timestamp: new Date().toISOString() });
+  // Comme CompteSupprimeFilter (module comptes) et SuspensionFilter (M9) : toute route refusée.
+  if (comptesFermes.has(sub)) return erreurApi(403, comptesFermes.get(sub), "Compte fermé.");
   if (req.url.startsWith("/api/comptes/")) {
     if (!COMPTES_PUBLICS.has(sub)) return erreurApi(403, "COMPTE_CAMPUS", "Réservé aux comptes publics.");
     if (req.url === "/api/comptes/moi" && req.method === "GET") {
