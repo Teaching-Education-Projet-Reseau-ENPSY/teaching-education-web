@@ -1,22 +1,11 @@
 import { z } from "zod";
-import { contexteCampus } from "@/features/comptes/regles";
 import { appelKernelServeur } from "@/kernel/server/kernelServeur";
+import type { SsoTokens } from "@/kernel/server/yowauth-sso";
 
-/** Réponse de POST /api/auth/login (schéma LoginResponse du Kernel), réduite à ce qui nous sert. */
-const ReponseConnexion = z.object({
-  accessToken: z.string().min(1),
-  refreshToken: z.string().min(1),
-  expiresInSeconds: z.number().int().positive().optional(),
-  refreshExpiresInSeconds: z.number().int().positive().optional()
-});
-
-const ReponseDecouverte = z.object({
-  selectionToken: z.string().min(1),
-  contexts: z.array(z.object({
-    contextId: z.string(),
-    organizations: z.array(z.object({ organizationId: z.string().nullable().optional(), organizationCode: z.string().nullable().optional() })).nullable().optional()
-  })).nullable().optional()
-});
+/*
+ * Jetons du Kernel. La connexion se fait par YowAuth (route /auth/callback) ; le serveur Next ne
+ * fait plus que renouveler la session et la révoquer. Le web n'envoie jamais de mot de passe.
+ */
 
 /** Réponse de POST /api/auth/refresh (schéma RefreshTokenResponse). */
 const ReponseRenouvellement = z.object({
@@ -26,44 +15,25 @@ const ReponseRenouvellement = z.object({
   refreshExpiresInSeconds: z.number().int().positive().optional()
 });
 
-export type Jetons = { acces: string; renouvellement: string; accesExpireDans: number; renouvellementExpireDans: number };
+export type Jetons = { acces: string; renouvellement: string | null; accesExpireDans: number; renouvellementExpireDans: number };
 
 /** Durées par défaut si le Kernel ne les renvoie pas : on se fie alors au claim exp du jeton. */
 const ACCES_DEFAUT_S = 15 * 60;
-const RENOUVELLEMENT_DEFAUT_S = 7 * 24 * 3600;
+/** YowAuth : jeton de renouvellement valable 14 jours (guide SSO). */
+const RENOUVELLEMENT_DEFAUT_S = 14 * 24 * 3600;
 
-export async function connexionKernel(principal: string, motDePasse: string): Promise<Jetons> {
-  const r = await appelKernelServeur("/api/auth/login", { corps: { principal, password: motDePasse }, schema: ReponseConnexion });
+/** Jetons rendus par YowAuth à l'échange du code (POST /oauth2/token). */
+export function jetonsSso(t: SsoTokens): Jetons {
   return {
-    acces: r.accessToken,
-    renouvellement: r.refreshToken,
-    accesExpireDans: r.expiresInSeconds ?? expirationJeton(r.accessToken) ?? ACCES_DEFAUT_S,
-    renouvellementExpireDans: r.refreshExpiresInSeconds ?? RENOUVELLEMENT_DEFAUT_S
+    acces: t.accessToken,
+    renouvellement: t.refreshToken,
+    accesExpireDans: t.expiresIn > 0 ? t.expiresIn : expirationJeton(t.accessToken) ?? ACCES_DEFAUT_S,
+    renouvellementExpireDans: t.refreshExpiresIn && t.refreshExpiresIn > 0 ? t.refreshExpiresIn : RENOUVELLEMENT_DEFAUT_S
   };
 }
 
-/** Aucun compte campus ne correspond au code d'institution saisi (message neutre à l'écran). */
-export class AucunCompteCampus extends Error {}
-
-/**
- * Connexion d'un compte campus (CU53) : découverte des comptes qui correspondent aux identifiants,
- * choix de celui de l'institution saisie, puis ouverture de la session sur ce compte.
- */
-export async function connexionCampusKernel(codeInstitution: string, principal: string, motDePasse: string): Promise<Jetons> {
-  const decouverte = await appelKernelServeur("/api/auth/discover-contexts", { corps: { principal, password: motDePasse }, schema: ReponseDecouverte });
-  const choix = contexteCampus(decouverte.contexts ?? [], codeInstitution);
-  if (!choix) throw new AucunCompteCampus();
-  const r = await appelKernelServeur("/api/auth/select-context", { corps: { selectionToken: decouverte.selectionToken, ...choix }, schema: ReponseConnexion });
-  return {
-    acces: r.accessToken,
-    renouvellement: r.refreshToken,
-    accesExpireDans: r.expiresInSeconds ?? expirationJeton(r.accessToken) ?? ACCES_DEFAUT_S,
-    renouvellementExpireDans: r.refreshExpiresInSeconds ?? RENOUVELLEMENT_DEFAUT_S
-  };
-}
-
-export async function renouvellementKernel(jetonRenouvellement: string): Promise<Jetons> {
-  const r = await appelKernelServeur("/api/auth/refresh", { corps: { refreshToken: jetonRenouvellement }, schema: ReponseRenouvellement });
+export async function renouvellementKernel(jetonRenouvellement: string, tenant?: string): Promise<Jetons> {
+  const r = await appelKernelServeur("/api/auth/refresh", { corps: { refreshToken: jetonRenouvellement }, tenant, schema: ReponseRenouvellement });
   return {
     acces: r.accessToken,
     renouvellement: r.refreshToken,
@@ -72,9 +42,9 @@ export async function renouvellementKernel(jetonRenouvellement: string): Promise
   };
 }
 
-/** Révoque la session côté Kernel. Un échec n'empêche pas la déconnexion locale. */
-export async function deconnexionKernel(jetonAcces: string | undefined, jetonRenouvellement: string): Promise<void> {
-  await appelKernelServeur("/api/auth/logout", { corps: { refreshToken: jetonRenouvellement }, jeton: jetonAcces, schema: z.unknown() }).catch(() => undefined);
+/** Révoque la session côté Kernel (POST /api/auth/logout). Un échec n'empêche pas la déconnexion locale. */
+export async function deconnexionKernel(jetonAcces: string | undefined, jetonRenouvellement: string, tenant?: string): Promise<void> {
+  await appelKernelServeur("/api/auth/logout", { corps: { refreshToken: jetonRenouvellement }, jeton: jetonAcces, tenant, schema: z.unknown() }).catch(() => undefined);
 }
 
 /**

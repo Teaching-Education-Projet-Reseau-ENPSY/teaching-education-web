@@ -1,0 +1,89 @@
+import { SsoError, type PendingLogin, type YowAuthSsoConfig } from "@/kernel/server/yowauth-sso";
+import { suiteSure } from "@/features/comptes/regles";
+
+/*
+ * Connexion par YowAuth (SSO Yowyob, OAuth 2.0 code d'autorisation + PKCE). Règles pures, testées
+ * dans tests/unit/sso.test.ts ; les routes /api/auth/sso/start et /auth/callback s'en servent.
+ * Guide : https://auth-dev.yowyob.com/docs/sso ; résumé dans docs/SOCLE.md.
+ */
+
+/** Connexion en attente (state, vérificateur PKCE, page où revenir) : cookie httpOnly, SameSite=Lax. */
+export const COOKIE_SSO = "te_sso";
+/** Le portail laisse 10 minutes pour revenir (guide SSO). */
+export const DUREE_SSO_S = 600;
+
+export type Invite = "login" | "create" | "select_account";
+const INVITES: readonly Invite[] = ["login", "create", "select_account"];
+
+/** N'accepte que les valeurs de `prompt` prévues par le portail ; toute autre est ignorée. */
+export function inviteSure(valeur: unknown): Invite | undefined {
+  return INVITES.find(i => i === valeur);
+}
+
+export class ConfigurationSsoManquante extends Error {}
+
+/**
+ * Configuration du SSO, lue dans l'environnement du serveur. L'identifiant et la clé du web sont
+ * ceux qu'il a déjà pour le Kernel (KERNEL_CLIENT_ID, KERNEL_API_KEY) ; jamais de NEXT_PUBLIC_.
+ */
+export function configSso(env: Record<string, string | undefined> = process.env): YowAuthSsoConfig {
+  const valeurs = {
+    YOWAUTH_URL: env.YOWAUTH_URL,
+    YOWAUTH_REDIRECT_URI: env.YOWAUTH_REDIRECT_URI,
+    KERNEL_CLIENT_ID: env.KERNEL_CLIENT_ID,
+    KERNEL_API_KEY: env.KERNEL_API_KEY
+  };
+  const manquantes = Object.entries(valeurs).filter(([, v]) => !v).map(([k]) => k);
+  if (manquantes.length) throw new ConfigurationSsoManquante(`Variables manquantes : ${manquantes.join(", ")}`);
+  return {
+    portalUrl: valeurs.YOWAUTH_URL as string,
+    kernelUrl: env.KERNEL_BASE_URL || "https://kernel-core.yowyob.com",
+    clientId: valeurs.KERNEL_CLIENT_ID as string,
+    clientSecret: valeurs.KERNEL_API_KEY as string,
+    redirectUri: valeurs.YOWAUTH_REDIRECT_URI as string
+  };
+}
+
+/** Adresse publique du web, tirée de l'adresse de retour déclarée (retour après déconnexion). */
+export function origineWeb(config: YowAuthSsoConfig): string {
+  return new URL(config.redirectUri).origin;
+}
+
+export type Attente = PendingLogin & { suite: string | null };
+
+export function ecrireAttente(attente: Attente): string {
+  return JSON.stringify(attente);
+}
+
+/** Cookie illisible, incomplet ou falsifié : aucune connexion en attente. La suite est revérifiée. */
+export function lireAttente(valeur: string | undefined): Attente | null {
+  if (!valeur) return null;
+  try {
+    const v: unknown = JSON.parse(valeur);
+    if (typeof v !== "object" || v === null) return null;
+    const { state, verifier, suite } = v as Record<string, unknown>;
+    if (typeof state !== "string" || !state || typeof verifier !== "string" || !verifier) return null;
+    return { state, verifier, suite: suiteSure(suite) };
+  } catch {
+    return null;
+  }
+}
+
+/** Ce que l'écran de connexion affiche après un retour du portail qui n'a pas abouti. */
+export type ErreurSso = "expiree" | "invalide" | "refusee" | "indisponible" | "configuration";
+export const ERREURS_SSO: readonly ErreurSso[] = ["expiree", "invalide", "refusee", "indisponible", "configuration"];
+
+export function erreurSso(e: unknown): ErreurSso {
+  if (e instanceof ConfigurationSsoManquante) return "configuration";
+  if (!(e instanceof SsoError)) return "indisponible"; // réseau, délai dépassé
+  if (e.code === "login_expired") return "expiree";
+  // Code déjà utilisé (rechargement de la page de retour), expiré ou state falsifié : recommencer.
+  if (e.code === "invalid_state" || e.code === "invalid_grant") return "invalide";
+  if (e.code === "invalid_client") return "configuration";
+  if (e.status !== undefined && e.status >= 500) return "indisponible";
+  return "refusee";
+}
+
+export function erreurSsoSure(valeur: unknown): ErreurSso | null {
+  return ERREURS_SSO.find(e => e === valeur) ?? null;
+}
