@@ -5,11 +5,12 @@
 #   ouvrir-pr.sh             toutes les branches de membre (rattrapage)
 #
 # Une branche est ignorée si :
+#   - son membre ouvre ses PR lui-même (MEMBRES_SANS_PR_AUTO, ex. « m2,m5 ») ;
 #   - elle a déjà une PR ouverte (GitHub y ajoute seul les nouveaux commits) ;
 #   - son dernier commit a déjà été proposé dans une PR fusionnée ou fermée ;
 #   - elle n'apporte aucun changement par rapport à main.
 #
-# Variables : GH_TOKEN, GITHUB_REPOSITORY.
+# Variables : GH_TOKEN, GITHUB_REPOSITORY, MEMBRES_SANS_PR_AUTO (facultative).
 set -euo pipefail
 
 DEPOT="${GITHUB_REPOSITORY:?}"
@@ -19,10 +20,24 @@ echecs=0
 
 encoder() { jq -rn --arg v "$1" '$v|@uri'; }
 
+# Vrai si le membre de la branche (« m2 » pour « m2/profil ») est dans MEMBRES_SANS_PR_AUTO.
+sans_pr_auto() {
+  local membre="${1%%/*}" m
+  IFS=',' read -ra liste <<<"${MEMBRES_SANS_PR_AUTO:-}"
+  for m in "${liste[@]}"; do
+    [[ "$(tr -d '[:space:]' <<<"$m")" == "$membre" ]] && return 0
+  done
+  return 1
+}
+
 traiter() {
   local branche="$1" sha prs comparaison membre titre corps url
   if [[ ! "$branche" =~ $MOTIF ]]; then
     echo "$branche : pas une branche de membre, ignorée."
+    return 0
+  fi
+  if sans_pr_auto "$branche"; then
+    echo "$branche : ce membre ouvre ses PR lui-même, ignorée."
     return 0
   fi
 

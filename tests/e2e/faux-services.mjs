@@ -15,6 +15,7 @@
 //   campus@exemple.cm         compte campus de l'ISL (étudiant)
 //   multi@exemple.cm          compte campus membre de deux institutions
 //   homonyme@exemple.cm (ISL) et homonyme@exemple.cm (ENSP) : deux comptes, même e-mail
+//   vendeur@exemple.cm        compte public avec un versement en cours (suppression différée)
 import { createHash } from "node:crypto";
 import http from "node:http";
 import fs from "node:fs";
@@ -32,9 +33,16 @@ const violations = [];
 let dureeJeton = 3600;
 // Module comptes (contrat comptes.yaml) : politique en vigueur et consentements enregistrés.
 const POLITIQUE = { version: "2026-12", enVigueurDepuis: "2026-12-01" };
-const COMPTES_PUBLICS = new Set(["u-public", "u-nouveau"]);
+const COMPTES_PUBLICS = new Set(["u-public", "u-nouveau", "u-vendeur"]);
+/** Vendeurs dont M8 signalerait un versement en cours (contrat comptes.yaml, CU02 3a1). */
+const VERSEMENT_EN_COURS = new Set(["u-vendeur"]);
+/** Demandes de suppression : sub → SuppressionReponse. */
+const suppressions = new Map();
 const consentements = new Map();
-const consentementsInitiaux = () => { consentements.clear(); consentements.set("u-public", { id: "c-1", document: "POLITIQUE_CONFIDENTIALITE", version: POLITIQUE.version, accepteLe: "2026-12-02T10:00:00Z" }); };
+const consentementsInitiaux = () => {
+  consentements.clear(); suppressions.clear();
+  for (const sub of ["u-public", "u-vendeur"]) consentements.set(sub, { id: `c-${sub}`, document: "POLITIQUE_CONFIDENTIALITE", version: POLITIQUE.version, accepteLe: "2026-12-02T10:00:00Z" });
+};
 consentementsInitiaux();
 /** Comptes refusés par l'API comme par ses filtres de sécurité : sub → COMPTE_SUPPRIME | COMPTE_SUSPENDU. */
 const comptesFermes = new Map();
@@ -44,6 +52,7 @@ const codes = new Map();
 const COMPTES_PORTAIL = [
   { libelle: "awa@exemple.cm", sub: "u-public", email: "awa@exemple.cm" },
   { libelle: "nouveau@exemple.cm", sub: "u-nouveau", email: "nouveau@exemple.cm" },
+  { libelle: "vendeur@exemple.cm", sub: "u-vendeur", email: "vendeur@exemple.cm" },
   { libelle: "campus@exemple.cm", sub: "u-campus", email: "campus@exemple.cm", organisation: "org-isl" },
   { libelle: "multi@exemple.cm", sub: "u-multi", email: "multi@exemple.cm", organisation: "org-isl" },
   { libelle: "homonyme@exemple.cm (ISL)", sub: "u-hom-isl", email: "homonyme@exemple.cm", organisation: "org-isl" },
@@ -175,7 +184,25 @@ http.createServer(async (req, res) => {
     if (!COMPTES_PUBLICS.has(sub)) return erreurApi(403, "COMPTE_CAMPUS", "Réservé aux comptes publics.");
     if (req.url === "/api/comptes/moi" && req.method === "GET") {
       const dernier = consentements.get(sub) ?? null;
-      return json(res, 200, { id: sub, email: `${sub}@exemple.cm`, consentementRequis: dernier?.version !== POLITIQUE.version, politiqueEnVigueur: POLITIQUE, dernierConsentement: dernier, suppression: null });
+      return json(res, 200, { id: sub, email: `${sub}@exemple.cm`, consentementRequis: dernier?.version !== POLITIQUE.version, politiqueEnVigueur: POLITIQUE, dernierConsentement: dernier, suppression: suppressions.get(sub) ?? null });
+    }
+    if (req.url === "/api/comptes/moi/suppression" && req.method === "POST") {
+      const corps = enJson(await lireBrut(req));
+      if (Object.keys(corps).join(",") !== "confirmation") {
+        violations.push({ chemin: req.url, contrat: "comptes.yaml", corps }); return erreurApi(400, "REQUETE_INVALIDE", "Corps non conforme.");
+      }
+      if (corps.confirmation !== "SUPPRIMER") return erreurApi(400, "CONFIRMATION_INVALIDE", "Confirmation incorrecte.");
+      const existante = suppressions.get(sub);
+      if (existante) return json(res, 202, existante);
+      const maintenant = new Date().toISOString();
+      if (VERSEMENT_EN_COURS.has(sub)) {
+        const d = { etat: "DIFFEREE", motif: "VERSEMENT_EN_COURS", demandeeLe: maintenant, effectueeLe: null };
+        suppressions.set(sub, d);
+        return json(res, 202, d);
+      }
+      // Comme CompteSupprimeFilter : toute requête suivante de ce compte reçoit 403 COMPTE_SUPPRIME.
+      comptesFermes.set(sub, "COMPTE_SUPPRIME");
+      return json(res, 200, { etat: "EFFECTUEE", motif: null, demandeeLe: maintenant, effectueeLe: maintenant });
     }
     if (req.url === "/api/comptes/moi/consentements" && req.method === "POST") {
       const corps = enJson(await lireBrut(req));

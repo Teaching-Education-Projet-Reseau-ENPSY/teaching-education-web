@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { apiClient } from "@/api/client";
 import { ErreurAppelApi } from "@/api/erreurs";
-import { cheminSortie, motifFermeture, motifSur, pageFermeture } from "@/session/fermeture";
+import { cheminFermeture, cheminSortie, motifFermeture, motifSur, pageFermeture } from "@/session/fermeture";
 import { adresseSortie } from "@/session/sso";
 
 afterEach(() => { vi.unstubAllGlobals(); });
@@ -27,6 +27,7 @@ describe("motifFermeture : erreurs de l'API qui ferment la session", () => {
   });
   it("route de fermeture et page d'explication", () => {
     expect(cheminSortie("compte-supprime")).toBe("/api/auth/sortie?motif=compte-supprime");
+    expect(cheminFermeture("compte-supprime")).toBe("/fermeture?motif=compte-supprime");
     expect(pageFermeture("compte-suspendu")).toBe("/compte-suspendu");
   });
 });

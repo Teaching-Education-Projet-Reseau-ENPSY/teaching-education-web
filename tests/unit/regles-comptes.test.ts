@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { accueilCampus, destinationApresConnexion, suiteSure } from "@/features/comptes/regles";
+import { accueilCampus, confirmationSuppressionValide, destinationApresConnexion, suiteSure } from "@/features/comptes/regles";
+
+describe("confirmationSuppressionValide (CU02, 3a)", () => {
+  it("le mot demandé, aux espaces et à la casse près", () => {
+    expect(confirmationSuppressionValide("SUPPRIMER", "SUPPRIMER")).toBe(true);
+    expect(confirmationSuppressionValide("  supprimer ", "SUPPRIMER")).toBe(true);
+  });
+  it.each(["", "oui", "SUPPRIME", "SUPPRIMER MON COMPTE", null, undefined, 1])("refuse %j", (v) => {
+    expect(confirmationSuppressionValide(v, "SUPPRIMER")).toBe(false);
+  });
+});
 
 describe("suiteSure : redirection après connexion", () => {
   it("accepte une adresse interne", () => {

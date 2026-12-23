@@ -27,7 +27,15 @@ export function accueilCampus(roles: readonly RoleCampus[]): string {
   return "/institution";
 }
 
-const avecSuite = (chemin: string, suite: string | null) => (suite ? `${chemin}?suite=${encodeURIComponent(suite)}` : chemin);
+/**
+ * Suppression du compte (CU02, 3a) : l'utilisateur doit saisir le mot de confirmation. Espaces
+ * autour et casse sont tolérés (« supprimer » vaut « SUPPRIMER ») ; rien d'autre.
+ */
+export function confirmationSuppressionValide(saisie: unknown, attendu: string): boolean {
+  return typeof saisie === "string" && saisie.trim().toUpperCase() === attendu;
+}
+
+const avecSuite =(chemin: string, suite: string | null) => (suite ? `${chemin}?suite=${encodeURIComponent(suite)}` : chemin);
 
 /**
  * Où envoyer l'utilisateur juste après la connexion. Un compte campus est membre d'au moins une

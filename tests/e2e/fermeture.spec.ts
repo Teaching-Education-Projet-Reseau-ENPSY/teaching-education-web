@@ -28,6 +28,18 @@ test("compte supprimé pendant la session : la page suivante ferme la session et
   expect(j.find(e => e.service === "portail" && e.chemin === "/logout")?.retour).toBe("http://localhost:3107/compte-supprime");
 });
 
+test("compte supprimé pendant une action (formulaire « J'accepte ») : la session est fermée aussi", async ({ page }) => {
+  // Une Server Action redirige par navigation douce : elle passe par la page /fermeture, qui lance
+  // une vraie navigation vers /api/auth/sortie.
+  await page.goto("/connexion");
+  await seConnecter(page, "nouveau@exemple.cm");
+  await expect(page).toHaveURL("/consentement");
+  await etatCompte("u-nouveau", "COMPTE_SUPPRIME");
+  await page.getByRole("button", { name: "J'accepte" }).click();
+  await expect(page).toHaveURL("/compte-supprime");
+  await sessionFermee(page);
+});
+
 test("compte supprimé qui se reconnecte : aucune session ouverte, jetons révoqués", async ({ page }) => {
   await etatCompte("u-public", "COMPTE_SUPPRIME");
   await page.goto("/connexion");

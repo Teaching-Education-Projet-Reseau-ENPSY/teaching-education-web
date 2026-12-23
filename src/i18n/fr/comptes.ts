@@ -45,6 +45,25 @@ export const comptes = {
     refuser: "Refuser et me déconnecter",
     erreur: "L'accord n'a pas pu être enregistré. Réessayez dans un instant."
   },
+  suppression: {
+    titre: "Supprimer mon compte",
+    description: "La suppression est définitive et ne peut pas être annulée.",
+    consequences: [
+      "Vous perdez l'accès à vos formations achetées et à votre progression.",
+      "Vos commandes, factures et certificats sont conservés, sans vos données personnelles.",
+      "Si un versement de vos gains est en cours, la suppression attend sa clôture."
+    ],
+    champ: (mot: string) => `Pour confirmer, saisissez ${mot}`,
+    aide: "Votre compte Yowyob lui-même n'est pas supprimé : seul votre compte sur Teaching/Education l'est.",
+    bouton: "Supprimer définitivement mon compte",
+    enCours: "Suppression…",
+    differeeEtat: "Suppression en attente",
+    differee: (date: string) => `Vous avez demandé la suppression de votre compte le ${date}. Elle sera effectuée dès que votre versement en cours sera clôturé ; vous serez alors déconnecté.`,
+    erreurs: {
+      confirmation: "Saisissez exactement le mot demandé pour confirmer.",
+      indisponible: "La suppression n'a pas pu être enregistrée. Réessayez dans un instant."
+    }
+  },
   fermeture: {
     supprime: {
       titre: "Ce compte a été supprimé",
@@ -54,7 +73,9 @@ export const comptes = {
       titre: "Ce compte est suspendu",
       texte: "Vous avez été déconnecté. Pour en connaître la raison ou demander son rétablissement, contactez votre institution ou l'administration de la plateforme."
     },
-    accueil: "Retour à l'accueil"
+    accueil: "Retour à l'accueil",
+    enCours: "Fermeture de votre session…",
+    continuer: "Continuer"
   },
   choixInstitution: {
     titre: "Choisir un campus",

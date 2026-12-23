@@ -47,6 +47,25 @@ export const comptes: Dictionnaire["comptes"] = {
     refuser: "Decline and sign out",
     erreur: "Your agreement could not be saved. Try again in a moment."
   },
+  suppression: {
+    titre: "Delete my account",
+    description: "Deletion is permanent and cannot be undone.",
+    consequences: [
+      "You lose access to the courses you bought and to your progress.",
+      "Your orders, invoices and certificates are kept, without your personal data.",
+      "If a payout of your earnings is in progress, deletion waits until it is closed."
+    ],
+    champ: (mot: string) => `To confirm, type ${mot}`,
+    aide: "Your Yowyob account itself is not deleted: only your Teaching/Education account is.",
+    bouton: "Permanently delete my account",
+    enCours: "Deleting…",
+    differeeEtat: "Deletion pending",
+    differee: (date: string) => `You asked to delete your account on ${date}. It will be done as soon as your payout in progress is closed; you will then be signed out.`,
+    erreurs: {
+      confirmation: "Type exactly the requested word to confirm.",
+      indisponible: "The deletion could not be saved. Try again in a moment."
+    }
+  },
   fermeture: {
     supprime: {
       titre: "This account has been deleted",
@@ -56,7 +75,9 @@ export const comptes: Dictionnaire["comptes"] = {
       titre: "This account is suspended",
       texte: "You have been signed out. To find out why or to ask for it to be restored, contact your institution or the platform administration."
     },
-    accueil: "Back to home"
+    accueil: "Back to home",
+    enCours: "Closing your session…",
+    continuer: "Continue"
   },
   choixInstitution: {
     titre: "Choose a campus",
