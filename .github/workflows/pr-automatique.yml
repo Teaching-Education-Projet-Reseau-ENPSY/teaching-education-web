@@ -4,8 +4,6 @@ name: PR automatique
 # - push sur une branche de membre : cette branche ;
 # - push sur main, toutes les heures ou à la main : toutes les branches de membre. Cela couvre les
 #   branches créées avant ce fichier, car GitHub lit le workflow dans la branche poussée.
-# Les membres listés dans MEMBRES_SANS_PR_AUTO ouvrent leurs PR eux-mêmes : leurs branches sont
-# ignorées (séparés par des virgules, ex. « m2,m5 »).
 # Réglage nécessaire : « Allow GitHub Actions to create and approve pull requests ».
 on:
   push:
@@ -35,7 +33,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCHE: ${{ github.ref_name }}
-          MEMBRES_SANS_PR_AUTO: m2
         run: |
           if [ "$BRANCHE" = "main" ]; then
             .github/scripts/ouvrir-pr.sh
