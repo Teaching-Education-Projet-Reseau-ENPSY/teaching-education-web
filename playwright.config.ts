@@ -33,7 +33,9 @@ export default defineConfig({
         KERNEL_CLIENT_ID: "teaching-education-web-test",
         KERNEL_API_KEY: "cle-de-test",
         KERNEL_TENANT_ID: "t",
-        TE_API_URL: "http://localhost:9102"
+        TE_API_URL: "http://localhost:9102",
+        YOWAUTH_URL: "http://localhost:9103",
+        YOWAUTH_REDIRECT_URI: `http://localhost:${PORT}/auth/callback`
       }
     }
   ]

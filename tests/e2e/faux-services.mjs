@@ -1,40 +1,65 @@
-// Faux Kernel (port 9101) et fausse API teaching-education-api (port 9102) pour les tests de bout
-// en bout. Le faux Kernel REFUSE (400) tout corps qui ne respecte pas le contrat extrait de la
-// spécification du Kernel (contrat-kernel-auth.json) : un écart fait échouer le parcours.
+// Faux Kernel (port 9101), fausse API teaching-education-api (port 9102) et faux portail YowAuth
+// (port 9103) pour les tests de bout en bout.
 //
-// Comptes de test (mot de passe « secret ») :
-//   awa@exemple.cm     compte public (sans campus)
-//   campus@exemple.cm   compte campus de l'ISL (étudiant)            — code ISL
-//   multi@exemple.cm    compte campus membre de deux institutions     — code ISL
-//   homonyme@exemple.cm DEUX comptes campus, même e-mail : ISL (étudiant) et ENSP (administrateur)
-//   bloque@exemple.cm  connexion bloquée (429)
-//   nouveau@exemple.cm compte public SANS consentement enregistré (contrat comptes.yaml)
-//   autre@exemple.cm   autre compte public SANS consentement (ordinateur partagé)
+// - Le faux Kernel REFUSE (400) tout corps qui ne respecte pas le contrat extrait de la
+//   spécification du Kernel (contrat-kernel-auth.json), et signale comme violation tout appel à
+//   une route que le SSO interdit au web (login, sign-up, mot de passe, vérification d'e-mail).
+// - POST /oauth2/token suit le guide SSO : formulaire, client_secret_post, code à usage unique lié
+//   au client, à l'adresse de retour et au PKCE (S256).
+// - Le faux portail affiche un lien par compte de test ; le choisir revient sur redirect_uri avec
+//   un code et le state reçu.
+//
+// Comptes du portail :
+//   awa@exemple.cm            compte public (sans campus), consentement déjà donné
+//   nouveau@exemple.cm        compte public SANS consentement enregistré (contrat comptes.yaml)
+//   campus@exemple.cm         compte campus de l'ISL (étudiant)
+//   multi@exemple.cm          compte campus membre de deux institutions
+//   homonyme@exemple.cm (ISL) et homonyme@exemple.cm (ENSP) : deux comptes, même e-mail
+import { createHash } from "node:crypto";
 import http from "node:http";
 import fs from "node:fs";
 
 const CONTRAT = JSON.parse(fs.readFileSync(new URL("./contrat-kernel-auth.json", import.meta.url), "utf8")).endpoints;
 export const INSTITUTION_1 = "11111111-aaaa-4aaa-8aaa-000000000001";
 const INSTITUTION_2 = "22222222-bbbb-4bbb-8bbb-000000000002";
+const CLIENT = { id: "teaching-education-web-test", secret: "cle-de-test", retour: "http://localhost:3107/auth/callback" };
+/** Routes que le web ne doit plus appeler depuis le passage au SSO (docs/kernel/connexion-sso.md). */
+const INTERDITES = ["/api/auth/login", "/api/auth/sign-up", "/api/auth/register", "/api/auth/discover-contexts", "/api/auth/select-context",
+  "/api/auth/forgot-password", "/api/auth/reset-password", "/api/auth/password-reset/issue", "/api/auth/change-password"];
 
 const journal = [];
 const violations = [];
 let dureeJeton = 3600;
 // Module comptes (contrat comptes.yaml) : politique en vigueur et consentements enregistrés.
 const POLITIQUE = { version: "2026-12", enVigueurDepuis: "2026-12-01" };
-const COMPTES_PUBLICS = new Set(["u-public", "u-nouveau", "u-autre"]);
+const COMPTES_PUBLICS = new Set(["u-public", "u-nouveau"]);
 const consentements = new Map();
 const consentementsInitiaux = () => { consentements.clear(); consentements.set("u-public", { id: "c-1", document: "POLITIQUE_CONFIDENTIALITE", version: POLITIQUE.version, accepteLe: "2026-12-02T10:00:00Z" }); };
 consentementsInitiaux();
+/** Comptes refusés par l'API comme par ses filtres de sécurité : sub → COMPTE_SUPPRIME | COMPTE_SUSPENDU. */
+const comptesFermes = new Map();
+/** Codes d'autorisation émis par le portail : code → { sub, challenge, client, retour, utilise }. */
+const codes = new Map();
+
+const COMPTES_PORTAIL = [
+  { libelle: "awa@exemple.cm", sub: "u-public", email: "awa@exemple.cm" },
+  { libelle: "nouveau@exemple.cm", sub: "u-nouveau", email: "nouveau@exemple.cm" },
+  { libelle: "campus@exemple.cm", sub: "u-campus", email: "campus@exemple.cm", organisation: "org-isl" },
+  { libelle: "multi@exemple.cm", sub: "u-multi", email: "multi@exemple.cm", organisation: "org-isl" },
+  { libelle: "homonyme@exemple.cm (ISL)", sub: "u-hom-isl", email: "homonyme@exemple.cm", organisation: "org-isl" },
+  { libelle: "homonyme@exemple.cm (ENSP)", sub: "u-hom-ensp", email: "homonyme@exemple.cm", organisation: "org-ensp" }
+];
+const EMAILS = Object.fromEntries(COMPTES_PORTAIL.map(c => [c.sub, c.email]));
 
 const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
 // Le jeton porte l'e-mail réel du compte, comme celui du Kernel (claim email).
-const EMAILS = { "u-public": "awa@exemple.cm", "u-nouveau": "nouveau@exemple.cm", "u-autre": "autre@exemple.cm", "u-campus": "campus@exemple.cm", "u-multi": "multi@exemple.cm", "u-hom-isl": "homonyme@exemple.cm", "u-hom-ensp": "homonyme@exemple.cm" };
 const jeton = (sub, duree) => `${b64({ alg: "none" })}.${b64({ sub, email: EMAILS[sub] ?? `${sub}@exemple.cm`, preferredUsername: sub, tenantId: "t", exp: Math.floor(Date.now() / 1000) + duree })}.sig`;
-const lire = req => new Promise(r => { let d = ""; req.on("data", c => (d += c)); req.on("end", () => { try { r(d ? JSON.parse(d) : {}); } catch { r({}); } }); });
+const lireBrut = req => new Promise(r => { let d = ""; req.on("data", c => (d += c)); req.on("end", () => r(d)); });
+const enJson = brut => { try { return brut ? JSON.parse(brut) : {}; } catch { return {}; } };
 const json = (res, code, corps) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(corps)); };
 const ok = (res, data) => json(res, 200, { success: true, data });
 const ko = (res, code, message = "", errorCode = null) => json(res, code, { success: false, message, errorCode });
+const echapper = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 function ecartContrat(chemin, corps) {
   const c = CONTRAT[chemin];
@@ -47,72 +72,56 @@ function ecartContrat(chemin, corps) {
 function sujetDuJeton(req) {
   try { return JSON.parse(Buffer.from((req.headers.authorization ?? "").split(".")[1] ?? "", "base64url").toString()).sub; } catch { return null; }
 }
-/** Comptes du Kernel par identifiant : un contexte par compte, avec ses organisations. */
-const ORG = { ISL: { organizationId: "org-isl", organizationCode: "ISL" }, ENSP: { organizationId: "org-ensp", organizationCode: "ENSP" } };
-const CONTEXTES = {
-  "awa@exemple.cm": [{ contextId: "c-awa", sub: "u-public", organizations: [] }],
-  "nouveau@exemple.cm": [{ contextId: "c-nouveau", sub: "u-nouveau", organizations: [] }],
-  "autre@exemple.cm": [{ contextId: "c-autre", sub: "u-autre", organizations: [] }],
-  "campus@exemple.cm": [{ contextId: "c-campus", sub: "u-campus", organizations: [ORG.ISL] }],
-  "multi@exemple.cm": [{ contextId: "c-multi", sub: "u-multi", organizations: [ORG.ISL, ORG.ENSP] }],
-  "homonyme@exemple.cm": [{ contextId: "c-hom-isl", sub: "u-hom-isl", organizations: [ORG.ISL] }, { contextId: "c-hom-ensp", sub: "u-hom-ensp", organizations: [ORG.ENSP] }]
-};
-const sujet = principal => ({ "autre@exemple.cm": "u-autre", "nouveau@exemple.cm": "u-nouveau", "awa@exemple.cm": "u-public", "campus@exemple.cm": "u-campus", "multi@exemple.cm": "u-multi" })[principal];
+
+/** POST /oauth2/token (guide SSO, client_secret_post). */
+function echangerCode(req, res, brut) {
+  if (!String(req.headers["content-type"]).startsWith("application/x-www-form-urlencoded")) return json(res, 400, { error: "invalid_request" });
+  const f = Object.fromEntries(new URLSearchParams(brut));
+  const attendus = ["client_id", "client_secret", "grant_type", "code", "redirect_uri", "code_verifier"];
+  const ecart = Object.keys(f).filter(k => !attendus.includes(k)).concat(attendus.filter(k => !f[k]));
+  if (ecart.length) { violations.push({ chemin: "/oauth2/token", champs: ecart }); return json(res, 400, { error: "invalid_request" }); }
+  if (f.client_id !== CLIENT.id || f.client_secret !== CLIENT.secret) return json(res, 401, { error: "invalid_client" });
+  const c = codes.get(f.code);
+  if (!c || c.utilise || c.client !== f.client_id || c.retour !== f.redirect_uri) return json(res, 400, { error: "invalid_grant" });
+  // Un code présenté une fois, même avec une mauvaise preuve, est brûlé (guide SSO).
+  c.utilise = true;
+  if (createHash("sha256").update(f.code_verifier, "ascii").digest("base64url") !== c.challenge) return json(res, 400, { error: "invalid_grant" });
+  const compte = COMPTES_PORTAIL.find(x => x.sub === c.sub);
+  res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+  res.end(JSON.stringify({
+    access_token: jeton(c.sub, dureeJeton), token_type: "Bearer", expires_in: dureeJeton,
+    refresh_token: `rt-${c.sub}`, refresh_expires_in: 1209600, scope: "openid",
+    tenant_id: "t", organization_id: compte?.organisation ?? null, agency_id: null, user_id: c.sub
+  }));
+}
 
 // ------------------------------------------------------------------ faux Kernel
 http.createServer(async (req, res) => {
-  const corps = await lire(req);
+  const brut = await lireBrut(req);
+  const corps = enJson(brut);
   const chemin = req.url.split("?")[0];
   // Points de contrôle des tests (hors contrat).
   if (chemin === "/_test/journal") return json(res, 200, { journal, violations });
   if (chemin === "/_test/duree-jeton") { dureeJeton = corps.secondes; return json(res, 200, {}); }
-  if (chemin === "/_test/reinitialiser") { journal.length = 0; violations.length = 0; dureeJeton = 3600; consentementsInitiaux(); return json(res, 200, {}); }
+  if (chemin === "/_test/etat-compte") { if (corps.code) comptesFermes.set(corps.sub, corps.code); else comptesFermes.delete(corps.sub); return json(res, 200, {}); }
+  if (chemin === "/_test/reinitialiser") { journal.length = 0; violations.length = 0; dureeJeton = 3600; codes.clear(); comptesFermes.clear(); consentementsInitiaux(); return json(res, 200, {}); }
 
   journal.push({ service: "kernel", chemin, cleApi: req.headers["x-api-key"] ?? null, tenant: req.headers["x-tenant-id"] ?? null });
+  if (chemin === "/oauth2/token" && req.method === "POST") return echangerCode(req, res, brut);
+  if (INTERDITES.includes(chemin) || chemin.startsWith("/api/auth/email-verification/")) {
+    violations.push({ chemin, raison: "route interdite au web depuis le SSO" });
+    return ko(res, 404, "Interdit");
+  }
   if (!req.headers["x-api-key"] || !req.headers["x-client-id"] || !req.headers["x-tenant-id"]) return ko(res, 401, "Application non identifiée");
   const ecart = ecartContrat(chemin, corps);
   if (ecart) { violations.push(ecart); return ko(res, 400, "Requête non conforme au contrat", "CONTRAT"); }
 
   switch (chemin) {
-    case "/api/auth/login": {
-      if (corps.principal === "bloque@exemple.cm") return ko(res, 429, "Trop de tentatives");
-      const sub = sujet(corps.principal);
-      if (!sub || corps.password !== "secret") return ko(res, 401, "Bad credentials", "INVALID_CREDENTIALS");
-      return ok(res, { accessToken: jeton(sub, dureeJeton), refreshToken: `rt-${sub}`, expiresInSeconds: dureeJeton, refreshExpiresInSeconds: 86400 });
-    }
-    case "/api/auth/discover-contexts": {
-      if (corps.principal === "bloque@exemple.cm") return ko(res, 429, "Trop de tentatives");
-      const contextes = CONTEXTES[corps.principal];
-      if (!contextes || corps.password !== "secret") return ko(res, 401, "Bad credentials", "INVALID_CREDENTIALS");
-      return ok(res, { selectionToken: `sel:${corps.principal}`, expiresInSeconds: 300, contexts: contextes.map(c => ({ contextId: c.contextId, organizations: c.organizations })) });
-    }
-    case "/api/auth/select-context": {
-      const contexte = (CONTEXTES[String(corps.selectionToken).replace(/^sel:/, "")] ?? []).find(c => c.contextId === corps.contextId);
-      if (!contexte || (corps.organizationId && !contexte.organizations.some(o => o.organizationId === corps.organizationId))) return ko(res, 400, "Invalid selection");
-      return ok(res, { accessToken: jeton(contexte.sub, dureeJeton), refreshToken: `rt-${contexte.sub}`, expiresInSeconds: dureeJeton, refreshExpiresInSeconds: 86400 });
-    }
     case "/api/auth/refresh": {
       const sub = String(corps.refreshToken).replace(/^rt-/, "");
       return ok(res, { accessToken: jeton(sub, 3600), refreshToken: `rt-${sub}`, accessExpiresInSeconds: 3600, refreshExpiresInSeconds: 86400 });
     }
     case "/api/auth/logout": return ok(res, null);
-    case "/api/auth/sign-up":
-      return corps.email === "awa@exemple.cm" ? ko(res, 409, "Email already exists", "USER_ALREADY_EXISTS") : ok(res, { id: "nouveau" });
-    case "/api/auth/email-verification/request":
-    case "/api/auth/email-verification/resend": return ok(res, { deliveryMode: "EMAIL" });
-    case "/api/auth/email-verification/confirm":
-      return corps.verificationToken === "jeton-valide" ? ok(res, { id: "x", emailVerified: true }) : ko(res, 400, "Invalid or expired token");
-    case "/api/auth/forgot-password":
-      if (corps.principal === "multi@exemple.cm") return ok(res, { selectionToken: "sel", contexts: [{ contextId: "c1", username: "multi@exemple.cm", email: "multi@exemple.cm" }, { contextId: "c2", username: "ISL24-0187", email: "multi@exemple.cm" }] });
-      if (corps.principal === "awa@exemple.cm") return ok(res, { selectionToken: "sel", contexts: [{ contextId: "c1", username: "awa", email: "awa@exemple.cm" }] });
-      return ko(res, 404, "Not found");
-    case "/api/auth/password-reset/issue": return corps.selectionToken === "sel" ? ok(res, { deliveryMode: "EMAIL" }) : ko(res, 400, "Invalid selection");
-    case "/api/auth/reset-password": return corps.resetToken === "jeton-valide" ? ok(res, { id: "x" }) : ko(res, 400, "Invalid or expired token");
-    case "/api/auth/change-password":
-      if (!sujetDuJeton(req)) return ko(res, 401, "Unauthorized");
-      if (corps.currentPassword !== "secret") return ko(res, 400, "Current password is incorrect", "INVALID_CURRENT_PASSWORD");
-      if (String(corps.newPassword).includes("refuse")) return ko(res, 400, "Password does not meet the policy", "WEAK_PASSWORD");
-      return ok(res, { id: sujetDuJeton(req) });
     case "/api/users/me": {
       const sub = sujetDuJeton(req);
       if (!sub) return ko(res, 401, "Unauthorized");
@@ -123,6 +132,35 @@ http.createServer(async (req, res) => {
   }
 }).listen(9101);
 
+// ------------------------------------------------------------------ faux portail YowAuth
+http.createServer((req, res) => {
+  const url = new URL(req.url, "http://localhost:9103");
+  const p = url.searchParams;
+  if (url.pathname === "/authorize") {
+    journal.push({ service: "portail", chemin: "/authorize", prompt: p.get("prompt"), parametres: Object.fromEntries(p) });
+    // Le portail n'envoie jamais une requête invalide vers redirect_uri : il affiche l'erreur.
+    const invalide = p.get("response_type") !== "code" || p.get("client_id") !== CLIENT.id || p.get("redirect_uri") !== CLIENT.retour
+      || !p.get("state") || !p.get("code_challenge") || p.get("code_challenge_method") !== "S256";
+    if (invalide) { res.writeHead(400, { "content-type": "text/html; charset=utf-8" }); return res.end("<h1>Cette application n'est pas correctement déclarée</h1>"); }
+    const retour = (q) => `${CLIENT.retour}?${new URLSearchParams({ ...q, state: p.get("state") })}`;
+    const liens = COMPTES_PORTAIL.map(c => {
+      const code = `code-${c.sub}-${Math.random().toString(36).slice(2)}`;
+      codes.set(code, { sub: c.sub, challenge: p.get("code_challenge"), client: CLIENT.id, retour: CLIENT.retour, utilise: false });
+      return `<li><a href="${echapper(retour({ code }))}">Continuer : ${echapper(c.libelle)}</a></li>`;
+    }).join("");
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    return res.end(`<!doctype html><html lang="fr"><title>YowAuth (test)</title><h1>Portail YowAuth de test</h1>
+      <p id="prompt">prompt=${echapper(p.get("prompt") ?? "")}</p><ul>${liens}</ul>
+      <a href="${echapper(retour({ error: "access_denied" }))}">Refuser</a></html>`);
+  }
+  if (url.pathname === "/logout") {
+    journal.push({ service: "portail", chemin: "/logout", retour: p.get("post_logout_redirect_uri") });
+    res.writeHead(302, { location: p.get("post_logout_redirect_uri") ?? "http://localhost:9103/" });
+    return res.end();
+  }
+  res.writeHead(404); res.end();
+}).listen(9103);
+
 // ------------------------------------------------------------------ fausse API (contrat socle.yaml)
 http.createServer(async (req, res) => {
   const auth = req.headers.authorization ?? "";
@@ -131,6 +169,8 @@ http.createServer(async (req, res) => {
   try { sub = JSON.parse(Buffer.from(auth.split(".")[1] ?? "", "base64url").toString()).sub; } catch { /* jeton absent */ }
   if (!sub) return json(res, 401, { success: false, status: 401, error: "Unauthorized", code: "NON_AUTHENTIFIE", message: "Jeton absent.", timestamp: new Date().toISOString() });
   const erreurApi = (status, code, message) => json(res, status, { success: false, status, error: code, code, message, timestamp: new Date().toISOString() });
+  // Comme CompteSupprimeFilter (module comptes) et SuspensionFilter (M9) : toute route refusée.
+  if (comptesFermes.has(sub)) return erreurApi(403, comptesFermes.get(sub), "Compte fermé.");
   if (req.url.startsWith("/api/comptes/")) {
     if (!COMPTES_PUBLICS.has(sub)) return erreurApi(403, "COMPTE_CAMPUS", "Réservé aux comptes publics.");
     if (req.url === "/api/comptes/moi" && req.method === "GET") {
@@ -138,7 +178,7 @@ http.createServer(async (req, res) => {
       return json(res, 200, { id: sub, email: `${sub}@exemple.cm`, consentementRequis: dernier?.version !== POLITIQUE.version, politiqueEnVigueur: POLITIQUE, dernierConsentement: dernier, suppression: null });
     }
     if (req.url === "/api/comptes/moi/consentements" && req.method === "POST") {
-      const corps = await lire(req);
+      const corps = enJson(await lireBrut(req));
       const cles = Object.keys(corps).sort().join(",");
       if (cles !== "document,version" || corps.document !== "POLITIQUE_CONFIDENTIALITE") {
         violations.push({ chemin: req.url, contrat: "comptes.yaml", corps }); return erreurApi(400, "REQUETE_INVALIDE", "Corps non conforme.");
@@ -164,4 +204,4 @@ http.createServer(async (req, res) => {
   return json(res, 404, { success: false, status: 404, error: "Not Found", code: "RESSOURCE_INTROUVABLE", message: "Introuvable.", timestamp: new Date().toISOString() });
 }).listen(9102);
 
-console.log("Faux services prêts : Kernel :9101, API :9102");
+console.log("Faux services prêts : Kernel :9101, API :9102, portail YowAuth :9103");

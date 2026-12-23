@@ -1,6 +1,3 @@
-import { EtatVide } from "@/components/commun/elements";
-import { Link2Off } from "lucide-react";
-
 /** Gabarit des pages de compte : titre, phrase utile, contenu. */
 export function PageCompte({ titre, description, children }: { titre: string; description?: string; children: React.ReactNode }) {
   return (
@@ -10,9 +7,4 @@ export function PageCompte({ titre, description, children }: { titre: string; de
       {children}
     </div>
   );
-}
-
-/** Lien reçu par e-mail sans son jeton (copié incomplet). */
-export function LienIncomplet({ message }: { message: string }) {
-  return <div className="mt-6"><EtatVide icone={Link2Off} titre={message} /></div>;
 }
