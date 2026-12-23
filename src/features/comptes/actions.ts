@@ -2,62 +2,18 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ErreurAppelApi } from "@/api/erreurs";
-import { COOKIE_ACCES, COOKIE_CONSENTEMENT_INSCRIPTION, COOKIE_INSTITUTION, COOKIE_RENOUVELLEMENT, optionsCookie } from "@/session/cookies";
-import { AucunCompteCampus, connexionCampusKernel, connexionKernel, deconnexionKernel } from "@/session/jetons";
-import type { Moi } from "@/session/moi";
+import { logoutUrl } from "@/kernel/server/yowauth-sso";
+import { COOKIE_ACCES, COOKIE_INSTITUTION, COOKIE_RENOUVELLEMENT, COOKIE_TENANT, COOKIES_SESSION, optionsCookie } from "@/session/cookies";
+import { deconnexionKernel } from "@/session/jetons";
 import { moi } from "@/session/serveur";
+import { configSso, origineWeb } from "@/session/sso";
 import { consentir } from "./api-comptes";
-import { verifierConsentement } from "./consentement";
-import { accueilCampus, erreurConnexion, suiteSure, type ErreurConnexion } from "./regles";
+import { accueilCampus, suiteSure } from "./regles";
 
-export type { ErreurConnexion } from "./regles";
-export type EtatConnexion = { erreur?: ErreurConnexion; principal?: string; codeInstitution?: string } | undefined;
-
-/** CU53 : connexion d'un compte public (marché) ou d'un compte campus. */
-export async function connecter(_etat: EtatConnexion, formulaire: FormData): Promise<EtatConnexion> {
-  const espace = formulaire.get("espace") === "campus" ? "campus" : "public";
-  const principal = String(formulaire.get("principal") ?? "").trim();
-  const motDePasse = String(formulaire.get("motDePasse") ?? "");
-  const codeInstitution = String(formulaire.get("codeInstitution") ?? "").trim();
-  const suite = suiteSure(formulaire.get("suite"));
-  if (!principal || !motDePasse || (espace === "campus" && !codeInstitution)) return { erreur: "champsManquants", principal, codeInstitution };
-
-  let jetons;
-  try {
-    // Campus : le code d'institution désigne le compte voulu quand un même e-mail sert à plusieurs
-    // comptes campus (RF-CPT-02) ; le Kernel les distingue par discover-contexts / select-context.
-    jetons = espace === "campus"
-      ? await connexionCampusKernel(codeInstitution, principal, motDePasse)
-      : await connexionKernel(principal, motDePasse);
-  } catch (e) {
-    return { erreur: e instanceof AucunCompteCampus ? "identifiantsIncorrects" : erreurConnexion(e), principal, codeInstitution };
-  }
-
-  const magasin = await cookies();
-  magasin.set(COOKIE_ACCES, jetons.acces, optionsCookie(jetons.accesExpireDans));
-  magasin.set(COOKIE_RENOUVELLEMENT, jetons.renouvellement, optionsCookie(jetons.renouvellementExpireDans));
-  magasin.delete(COOKIE_INSTITUTION);
-
-  if (espace === "public") {
-    if (await verifierConsentement(jetons.acces) === "requis") {
-      redirect(`/consentement${suite ? `?suite=${encodeURIComponent(suite)}` : ""}`);
-    }
-    redirect(suite ?? "/");
-  }
-
-  let utilisateur: Moi;
-  try {
-    utilisateur = await moi(jetons.acces);
-  } catch {
-    return { erreur: "campusIndisponible", principal, codeInstitution };
-  }
-  const institutions = utilisateur.institutions.filter(i => i.roles.length > 0);
-  if (institutions.length === 0) return { erreur: "aucunCampus", principal, codeInstitution };
-  if (institutions.length > 1) redirect(`/choix-campus${suite ? `?suite=${encodeURIComponent(suite)}` : ""}`);
-
-  magasin.set(COOKIE_INSTITUTION, institutions[0].institutionId, optionsCookie(jetons.renouvellementExpireDans));
-  redirect(suite ?? accueilCampus(institutions[0].roles));
-}
+/*
+ * La connexion et la création de compte se font sur YowAuth (routes /api/auth/sso/start et
+ * /auth/callback) : aucune action ici ne reçoit de mot de passe.
+ */
 
 /** Choix de l'institution quand le compte en a plusieurs. L'appartenance est revérifiée. */
 export async function choisirInstitution(formulaire: FormData): Promise<void> {
@@ -66,18 +22,28 @@ export async function choisirInstitution(formulaire: FormData): Promise<void> {
   const appartenance = (await moi()).institutions.find(i => i.institutionId === id && i.roles.length > 0);
   if (!appartenance) redirect("/choix-campus");
   const magasin = await cookies();
-  const restant = magasin.get(COOKIE_RENOUVELLEMENT) ? 7 * 24 * 3600 : 0;
+  const restant = magasin.get(COOKIE_RENOUVELLEMENT) ? 14 * 24 * 3600 : 0;
   magasin.set(COOKIE_INSTITUTION, id, optionsCookie(restant));
   redirect(suite ?? accueilCampus(appartenance.roles));
 }
 
-/** Déconnexion : révoque la session au Kernel, puis efface les cookies dans tous les cas. */
+/**
+ * Déconnexion (guide SSO) : révoque la session au Kernel, efface les cookies dans tous les cas,
+ * puis passe par la sortie de YowAuth, qui ferme aussi la session du portail et revient ici.
+ */
 export async function deconnecter(): Promise<void> {
   const magasin = await cookies();
   const renouvellement = magasin.get(COOKIE_RENOUVELLEMENT)?.value;
-  if (renouvellement) await deconnexionKernel(magasin.get(COOKIE_ACCES)?.value, renouvellement);
-  for (const nom of [COOKIE_ACCES, COOKIE_RENOUVELLEMENT, COOKIE_INSTITUTION]) magasin.delete(nom);
-  redirect("/");
+  if (renouvellement) await deconnexionKernel(magasin.get(COOKIE_ACCES)?.value, renouvellement, magasin.get(COOKIE_TENANT)?.value);
+  for (const nom of COOKIES_SESSION) magasin.delete(nom);
+  let sortie = "/";
+  try {
+    const config = configSso();
+    sortie = logoutUrl(config, `${origineWeb(config)}/`);
+  } catch {
+    // SSO non configuré : la session locale est fermée, on reste sur le site.
+  }
+  redirect(sortie);
 }
 
 /** Page /consentement : acceptation de la politique en vigueur (contrat comptes.yaml). */
@@ -92,6 +58,5 @@ export async function accepterPolitique(formulaire: FormData): Promise<void> {
     if (e instanceof ErreurAppelApi && e.code === "POLITIQUE_PERIMEE") redirect(retour);
     redirect(`${retour}${suite ? "&" : "?"}erreur=1`);
   }
-  (await cookies()).delete(COOKIE_CONSENTEMENT_INSCRIPTION);
   redirect(suite ?? "/");
 }
