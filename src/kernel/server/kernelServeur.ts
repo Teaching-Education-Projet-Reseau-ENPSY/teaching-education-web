@@ -25,13 +25,16 @@ export async function appelKernelServeur<T>(chemin: string, options: {
   methode?: "GET" | "POST";
   corps?: unknown;
   jeton?: string;
+  /** Tenant de la session (cookie te_tenant, venu de YowAuth) ; à défaut, KERNEL_TENANT_ID. */
+  tenant?: string;
   schema: z.ZodType<T>;
 }): Promise<T> {
   const base = (process.env.KERNEL_BASE_URL ?? "https://kernel-core.yowyob.com").replace(/\/$/, "");
   const entetes = new Headers({ Accept: "application/json" });
   if (process.env.KERNEL_CLIENT_ID) entetes.set("X-Client-Id", process.env.KERNEL_CLIENT_ID);
   if (process.env.KERNEL_API_KEY) entetes.set("X-Api-Key", process.env.KERNEL_API_KEY);
-  if (process.env.KERNEL_TENANT_ID) entetes.set("X-Tenant-Id", process.env.KERNEL_TENANT_ID);
+  const tenant = options.tenant || process.env.KERNEL_TENANT_ID;
+  if (tenant) entetes.set("X-Tenant-Id", tenant);
   if (options.jeton) entetes.set("Authorization", `Bearer ${options.jeton}`);
   if (options.corps !== undefined) entetes.set("Content-Type", "application/json");
 

@@ -3,99 +3,19 @@ import type { Dictionnaire } from "../fr";
 export const comptes: Dictionnaire["comptes"] = {
   connexion: {
     titre: "Sign in",
-    description: "Your marketplace account and your campus account are separate, even with the same email address.",
-    ongletPublic: "Public account",
-    ongletCampus: "Campus account",
-    email: "Email",
-    codeInstitution: "Institution code",
-    aideCode: "The short code given by your institution, for example ISL.",
-    identifiantCampus: "Email or student ID",
-    aideCampus: "Use the identifier from your institution's invitation.",
-    motDePasse: "Password",
-    afficherMotDePasse: "Show password",
-    masquerMotDePasse: "Hide password",
+    description: "Sign in with your Yowyob account: the same button works for the marketplace and for your campus.",
+    seConnecter: "Sign in with Yowyob",
     pasDeCompte: "No account yet?",
     creerCompte: "Create an account",
-    seConnecter: "Sign in",
-    connexionEnCours: "Signing in…",
-    champsManquants: "Fill in all the fields.",
-    identifiantsIncorrects: "These credentials do not match any account. Check them or reset your password.",
-    bloque: "Too many attempts. Sign-in is blocked for a few minutes; try again later.",
-    refuse: "This account is suspended or blocked. Contact your institution or the platform administrators.",
-    indisponible: "The sign-in service is not responding. Try again in a moment.",
-    aucunCampus: "This account does not belong to any campus. For the marketplace, use the “Public account” tab.",
-    campusIndisponible: "You are signed in, but the campus is not responding. Try again in a moment."
-  },
-  inscription: {
-    titre: "Create an account",
-    description: "One account to buy courses and, later, sell your own. Your campus account, if you have one, stays separate.",
-    prenom: "First name",
-    nom: "Last name",
-    email: "Email",
-    motDePasse: "Password",
-    aideMotDePasse: "At least 8 characters.",
-    confirmation: "Confirm password",
-    politique: "I accept the privacy policy: my data is used to manage my account and purchases, and I can export it or delete my account at any time.",
-    creer: "Create my account",
-    creationEnCours: "Creating…",
-    dejaInscrit: "Already have an account?",
-    seConnecter: "Sign in",
+    aideYowauth: "You go through YowAuth, Yowyob's sign-in service: password, two-factor authentication, email verification and the choice of your organization happen there, then you come back here. Teaching/Education never sees your password.",
+    campusIndisponible: "You are signed in, but the campus is not responding. Try again in a moment.",
     erreurs: {
-      champsManquants: "Enter your first name, last name, email and password.",
-      emailInvalide: "This email address is not valid.",
-      motDePasseCourt: "The password must be at least 8 characters long.",
-      confirmationDifferente: "The two passwords do not match.",
-      politiqueRefusee: "The account cannot be created without your agreement to the privacy policy.",
-      emailUtilise: "An account already exists with this address.",
-      refuse: "This information was rejected. Check it, especially the password.",
-      indisponible: "The sign-up service is not responding. Try again in a moment."
-    },
-    emailUtiliseActions: "Sign in or reset your password."
-  },
-  verification: {
-    titreEnvoye: "Check your inbox",
-    envoye: (email: string) => `We sent a verification link to ${email}. Open it to activate your account.`,
-    pasRecu: "Nothing received? Check your spam folder, or request a new link.",
-    renvoyer: "Resend the link",
-    renvoye: "A new link has been sent, if an unverified account exists at this address.",
-    titreConfirmer: "Activate your account",
-    confirmerDescription: "Confirm your email address to activate your account.",
-    confirmer: "Activate my account",
-    titreActive: "Account activated",
-    active: "Your address is verified. You can now sign in.",
-    titreExpire: "Link expired or already used",
-    expire: "This link is no longer valid. Enter your address to receive a new one.",
-    lienManquant: "This link is incomplete. Open the link from the email as is.",
-    indisponible: "The service is not responding. Try again in a moment."
-  },
-  motDePasseOublie: {
-    lien: "Forgot your password?",
-    titre: "Forgot password",
-    description: "Enter your account's email or username. We will send you a link to choose a new password.",
-    identifiant: "Email or username",
-    envoyer: "Send the link",
-    envoiEnCours: "Sending…",
-    envoye: "If an account matches, a reset link has just been sent. It is valid for a short time.",
-    choixTitre: "Several accounts use this address",
-    choixDescription: "Your marketplace account and your campus accounts are separate. Choose the one whose password you want to change.",
-    choisir: "Reset this account",
-    champManquant: "Enter your email or username.",
-    expire: "The request has expired. Start again.",
-    indisponible: "The service is not responding. Try again in a moment."
-  },
-  reinitialisation: {
-    titre: "Choose a new password",
-    nouveau: "New password",
-    confirmation: "Confirm password",
-    enregistrer: "Save",
-    enregistrementEnCours: "Saving…",
-    titreFait: "Password changed",
-    fait: "Your new password is saved. You can now sign in.",
-    expire: "This link is no longer valid. Request a new link.",
-    nouveauLien: "Request a new link",
-    refuse: "This password was rejected. Choose a longer or more varied one.",
-    lienManquant: "This link is incomplete. Open the link from the email as is.",
-    indisponible: "The service is not responding. Try again in a moment."
+      expiree: "Sign-in took too long or was opened in another browser. Start again.",
+      invalide: "This sign-in return is no longer valid (link already used or expired). Start again.",
+      refusee: "Sign-in was refused. If your account is suspended, contact your institution or the platform administration.",
+      indisponible: "The sign-in service is not responding. Try again in a moment.",
+      configuration: "Sign-in is not configured on this site yet. Let the technical team know."
+    }
   },
   profil: {
     titre: "My profile",
@@ -108,24 +28,10 @@ export const comptes: Dictionnaire["comptes"] = {
     nonRenseigne: "Not provided",
     emailVerifie: "Address verified",
     emailNonVerifie: "Address not verified",
-    aideNonVerifie: "Verify your address to secure your account and receive your invoices and documents.",
-    envoyerVerification: "Send the verification link",
-    verificationEnvoyee: "Link sent. Open it from your inbox.",
+    aideNonVerifie: "Verify your address on YowAuth the next time you sign in, to receive your invoices and documents.",
     securite: "Security",
-    changerMotDePasse: "Change password",
-    motDePasseActuel: "Current password",
-    nouveauMotDePasse: "New password",
-    confirmation: "Confirm the new password",
-    enregistrer: "Change password",
-    enregistrementEnCours: "Saving…",
-    motDePasseChange: "Password changed.",
+    securiteYowauth: "Your password, two-factor authentication and the verification of your address are managed on YowAuth, Yowyob's sign-in service. Teaching/Education never sees them.",
     erreurs: {
-      champsManquants: "Enter your current password and the new one.",
-      motDePasseCourt: "The new password must be at least 8 characters long.",
-      confirmationDifferente: "The two new passwords do not match.",
-      identique: "The new password must be different from the current one.",
-      actuelIncorrect: "The current password is incorrect.",
-      refuse: "This password was rejected. Choose a longer or more varied one.",
       indisponible: "The service is not responding. Try again in a moment."
     }
   },
@@ -140,6 +46,38 @@ export const comptes: Dictionnaire["comptes"] = {
     accepter: "I accept",
     refuser: "Decline and sign out",
     erreur: "Your agreement could not be saved. Try again in a moment."
+  },
+  suppression: {
+    titre: "Delete my account",
+    description: "Deletion is permanent and cannot be undone.",
+    consequences: [
+      "You lose access to the courses you bought and to your progress.",
+      "Your orders, invoices and certificates are kept, without your personal data.",
+      "If a payout of your earnings is in progress, deletion waits until it is closed."
+    ],
+    champ: (mot: string) => `To confirm, type ${mot}`,
+    aide: "Your Yowyob account itself is not deleted: only your Teaching/Education account is.",
+    bouton: "Permanently delete my account",
+    enCours: "Deleting…",
+    differeeEtat: "Deletion pending",
+    differee: (date: string) => `You asked to delete your account on ${date}. It will be done as soon as your payout in progress is closed; you will then be signed out.`,
+    erreurs: {
+      confirmation: "Type exactly the requested word to confirm.",
+      indisponible: "The deletion could not be saved. Try again in a moment."
+    }
+  },
+  fermeture: {
+    supprime: {
+      titre: "This account has been deleted",
+      texte: "You have been signed out. Your orders, invoices and certificates are kept without your personal data. This account can no longer be used on Teaching/Education."
+    },
+    suspendu: {
+      titre: "This account is suspended",
+      texte: "You have been signed out. To find out why or to ask for it to be restored, contact your institution or the platform administration."
+    },
+    accueil: "Back to home",
+    enCours: "Closing your session…",
+    continuer: "Continue"
   },
   choixInstitution: {
     titre: "Choose a campus",
