@@ -27,7 +27,7 @@ export async function appelKernelServeur<T>(chemin: string, options: {
   jeton?: string;
   schema: z.ZodType<T>;
 }): Promise<T> {
-  const base = (process.env.KERNEL_BASE_URL ?? "https://kernel-core.yowyob.com").replace(/\/$/, "");
+  const base = (process.env.KERNEL_BASE_URL ?? "https://kernel-core-dev.yowyob.com").replace(/\/$/, "");
   const entetes = new Headers({ Accept: "application/json" });
   if (process.env.KERNEL_CLIENT_ID) entetes.set("X-Client-Id", process.env.KERNEL_CLIENT_ID);
   if (process.env.KERNEL_API_KEY) entetes.set("X-Api-Key", process.env.KERNEL_API_KEY);
