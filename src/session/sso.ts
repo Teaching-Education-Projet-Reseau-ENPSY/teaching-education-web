@@ -37,7 +37,8 @@ export function configSso(env: Record<string, string | undefined> = process.env)
   if (manquantes.length) throw new ConfigurationSsoManquante(`Variables manquantes : ${manquantes.join(", ")}`);
   return {
     portalUrl: valeurs.YOWAUTH_URL as string,
-    kernelUrl: env.KERNEL_BASE_URL || "https://kernel-core.yowyob.com",
+    // Nos applications ne sont validées que sur le Kernel de développement (M1, 26/12/2026).
+    kernelUrl: env.KERNEL_BASE_URL || "https://kernel-core-dev.yowyob.com",
     clientId: valeurs.KERNEL_CLIENT_ID as string,
     clientSecret: valeurs.KERNEL_API_KEY as string,
     redirectUri: valeurs.YOWAUTH_REDIRECT_URI as string
