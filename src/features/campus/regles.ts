@@ -76,8 +76,62 @@ export function lireNouveauMembre(formulaire: FormData):
 /** Refus métier de l'ajout d'un membre ou de la création d'une classe (422, 409), à dire en clair. */
 export const REFUS_CONNUS = [
   "UTILISATEUR_HORS_INSTITUTION", "ROLE_CAMPUS_INCOMPATIBLE", "ETUDIANT_NON_INSCRIT", "MEMBRE_EXISTANT",
-  "CLASSE_ARCHIVEE", "PROGRAMME_INTROUVABLE", "PROGRAMME_NON_PUBLIE"
+  "CLASSE_ARCHIVEE", "PROGRAMME_INTROUVABLE", "PROGRAMME_NON_PUBLIE",
+  // Programmes et inscriptions (ProgrammeService, InscriptionService)
+  "PROGRAMME_DEJA_PUBLIE", "PROGRAMME_NON_MODIFIABLE", "FORMATEUR_INVALIDE", "ETUDIANT_HORS_INSTITUTION",
+  "ROLE_ETUDIANT_REQUIS", "INSCRIPTION_EXISTANTE", "TRANSITION_INSCRIPTION_INVALIDE", "INSCRIPTION_MODIFIEE"
 ] as const;
 export type RefusConnu = (typeof REFUS_CONNUS)[number];
 export const refusConnu = (code: string): RefusConnu | null =>
   (REFUS_CONNUS as readonly string[]).includes(code) ? code as RefusConnu : null;
+
+// ------------------------------------------------------------------ programmes
+
+const texte = (f: FormData, nom: string) => String(f.get(nom) ?? "").trim();
+
+export type ErreurProgramme = "intitule" | "annee";
+/** « Créer un programme » (CreerProgrammeRequete) : intitulé 1 à 255, année 1 à 50. */
+export function lireNouveauProgramme(f: FormData): { programme: { intitule: string; annee: string } } | { erreurs: ErreurProgramme[] } {
+  const intitule = texte(f, "intitule");
+  const annee = texte(f, "annee");
+  const erreurs: ErreurProgramme[] = [];
+  if (!intitule || intitule.length > 255) erreurs.push("intitule");
+  if (!annee || annee.length > 50) erreurs.push("annee");
+  return erreurs.length > 0 ? { erreurs } : { programme: { intitule, annee } };
+}
+
+export type ErreurUe = "code" | "intitule" | "credits";
+/** « Ajouter une UE » (CreerUeRequete) : code 1 à 50, intitulé 1 à 255, crédits entier ≥ 1. */
+export function lireNouvelleUe(f: FormData): { ue: { code: string; intitule: string; credits: number } } | { erreurs: ErreurUe[] } {
+  const code = texte(f, "code");
+  const intitule = texte(f, "intitule");
+  const credits = Number(texte(f, "credits"));
+  const erreurs: ErreurUe[] = [];
+  if (!code || code.length > 50) erreurs.push("code");
+  if (!intitule || intitule.length > 255) erreurs.push("intitule");
+  if (!texte(f, "credits") || !Number.isInteger(credits) || credits < 1) erreurs.push("credits");
+  return erreurs.length > 0 ? { erreurs } : { ue: { code, intitule, credits } };
+}
+
+export type ErreurMatiere = "intitule" | "coefficient" | "formateurId";
+/**
+ * « Ajouter une matière » (CreerMatiereRequete) : intitulé 1 à 255, coefficient ≥ 0,01 (la virgule
+ * française est acceptée), formateur facultatif (identifiant de 64 caractères au plus).
+ */
+export function lireNouvelleMatiere(f: FormData): { matiere: { intitule: string; coefficient: number; formateurId?: string } } | { erreurs: ErreurMatiere[] } {
+  const intitule = texte(f, "intitule");
+  const brut = texte(f, "coefficient").replace(",", ".");
+  const coefficient = Number(brut);
+  const formateurId = texte(f, "formateurId");
+  const erreurs: ErreurMatiere[] = [];
+  if (!intitule || intitule.length > 255) erreurs.push("intitule");
+  if (!/^\d+(\.\d+)?$/.test(brut) || coefficient < 0.01) erreurs.push("coefficient");
+  if (formateurId.length > 64) erreurs.push("formateurId");
+  return erreurs.length > 0 ? { erreurs } : { matiere: { intitule, coefficient, ...(formateurId ? { formateurId } : {}) } };
+}
+
+export type EtatInscriptionCible = "ACTIVE" | "SUSPENDUE" | "ANNULEE";
+/** Transitions permises (Inscription.changerEtat) : une inscription annulée est définitive. */
+export function transitionsPermises(etat: EtatInscriptionCible): EtatInscriptionCible[] {
+  return { ACTIVE: ["SUSPENDUE", "ANNULEE"], SUSPENDUE: ["ACTIVE", "ANNULEE"], ANNULEE: [] }[etat] as EtatInscriptionCible[];
+}

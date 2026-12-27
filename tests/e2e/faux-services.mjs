@@ -115,7 +115,7 @@ http.createServer(async (req, res) => {
   if (chemin === "/_test/journal") return json(res, 200, { journal, violations });
   if (chemin === "/_test/duree-jeton") { dureeJeton = corps.secondes; return json(res, 200, {}); }
   if (chemin === "/_test/etat-compte") { if (corps.code) comptesFermes.set(corps.sub, corps.code); else comptesFermes.delete(corps.sub); return json(res, 200, {}); }
-  if (chemin === "/_test/reinitialiser") { journal.length = 0; violations.length = 0; dureeJeton = 3600; codes.clear(); comptesFermes.clear(); consentementsInitiaux(); ressourcesInitiales(); classesInitiales(); return json(res, 200, {}); }
+  if (chemin === "/_test/reinitialiser") { journal.length = 0; violations.length = 0; dureeJeton = 3600; codes.clear(); comptesFermes.clear(); consentementsInitiaux(); ressourcesInitiales(); classesInitiales(); programmesInitiaux(); return json(res, 200, {}); }
 
   journal.push({ service: "kernel", chemin, cleApi: req.headers["x-api-key"] ?? null, tenant: req.headers["x-tenant-id"] ?? null });
   if (chemin === "/oauth2/token" && req.method === "POST") return echangerCode(req, res, brut);
@@ -186,10 +186,130 @@ function classesInitiales() {
   CLASSES.push(...CLASSES_INITIALES.map(c => ({ ...c, programmeId: c.programmeId ?? null, membres: [...c.membres], formateurs: [...c.formateurs], tuteurs: [] })));
 }
 classesInitiales();
-const PROGRAMMES = [
+const PROGRAMMES_INITIAUX = [
   { id: "33333333-cccc-4ccc-8ccc-000000000001", institutionId: INSTITUTION_1, intitule: "Licence Réseaux", annee: "2026-2027", version: 1, etat: "PUBLIE", creeLe: "2026-08-01T08:00:00Z" },
   { id: "33333333-cccc-4ccc-8ccc-000000000002", institutionId: INSTITUTION_1, intitule: "Master Sécurité", annee: "2026-2027", version: 1, etat: "BROUILLON", creeLe: "2026-08-02T08:00:00Z" }
 ];
+const PROGRAMMES = [], UES = [], MATIERES = [], INSCRIPTIONS = [];
+let compteurCampus = 0;
+const uuid = () => `44444444-dddd-4ddd-8ddd-${String(++compteurCampus).padStart(12, "0")}`;
+function programmesInitiaux() {
+  for (const t of [PROGRAMMES, UES, MATIERES, INSCRIPTIONS]) t.length = 0;
+  PROGRAMMES.push(...PROGRAMMES_INITIAUX.map(p => ({ ...p })));
+  UES.push({ id: "55555555-eeee-4eee-8eee-000000000001", programmeId: PROGRAMMES_INITIAUX[0].id, code: "RES101", intitule: "Fondamentaux des réseaux", credits: 6, creeLe: "2026-08-01T09:00:00Z" });
+  MATIERES.push({ id: "66666666-ffff-4fff-8fff-000000000001", ueId: UES[0].id, formateurId: "u-formateur", intitule: "Adressage IP", coefficient: 2, creeLe: "2026-08-01T09:30:00Z" });
+  INSCRIPTIONS.push({ id: "77777777-aaaa-4aaa-8aaa-000000000001", etudiantId: "u-hom-isl", programmeId: PROGRAMMES_INITIAUX[0].id, dateInscription: "2026-09-01", etat: "ACTIVE", creeLe: "2026-09-01T08:00:00Z" });
+}
+programmesInitiaux();
+const vueProgramme = p => ({ id: p.id, intitule: p.intitule, annee: p.annee, version: p.version, etat: p.etat, creeLe: p.creeLe });
+const vueUe = u => ({ ...u });
+const corpsExact = (corps, requis, facultatifs = []) =>
+  requis.every(k => k in corps) && Object.keys(corps).every(k => requis.includes(k) || facultatifs.includes(k));
+/**
+ * Programmes, UE, matières, inscriptions (ProgrammeService, InscriptionService). Les matières sont
+ * sous /api/campus/ues/{ueId}/matieres, comme le code de M4 (le contrat dit /programmes/ues/…).
+ * true : réponse envoyée.
+ */
+async function routeProgrammes(req, res, chemin, institution, sub, admin, erreurApi) {
+  const repondre = (code, corps) => { json(res, code, corps); return true; };
+  const refuser = (status, code, message) => { erreurApi(status, code, message); return true; };
+  const ecart = (corps) => { violations.push({ chemin: req.url, contrat: "campus.yaml", corps }); return refuser(400, "REQUETE_INVALIDE", "Corps non conforme."); };
+  const pageDe = elements => repondre(200, { elements, page: 0, taille: 100, total: elements.length, pages: 1 });
+  const programmeDe = id => PROGRAMMES.find(p => p.id === id && p.institutionId === institution);
+  if (chemin === "/api/campus/programmes/ues" || chemin.startsWith("/api/campus/programmes/ues/")) {
+    violations.push({ chemin: req.url, raison: "route du contrat absente du code de M4 : /api/campus/ues/{ueId}/matieres" });
+    return refuser(404, "RESSOURCE_INTROUVABLE", "Introuvable.");
+  }
+  if (chemin === "/api/campus/programmes" && req.method === "GET") {
+    return pageDe(PROGRAMMES.filter(p => p.institutionId === institution && (admin || rolesDans(sub, institution).includes("FORMATEUR") || p.etat === "PUBLIE")).map(vueProgramme));
+  }
+  if (chemin === "/api/campus/programmes" && req.method === "POST") {
+    if (!admin) return refuser(403, "ACCES_REFUSE", "Réservé à l'administrateur.");
+    const corps = enJson(await lireBrut(req));
+    if (!corpsExact(corps, ["intitule", "annee"]) || typeof corps.intitule !== "string" || !corps.intitule.trim() || corps.intitule.length > 255
+      || typeof corps.annee !== "string" || !corps.annee.trim() || corps.annee.length > 50) return ecart(corps);
+    const p = { id: uuid(), institutionId: institution, intitule: corps.intitule, annee: corps.annee, version: 1, etat: "BROUILLON", creeLe: new Date().toISOString() };
+    PROGRAMMES.push(p);
+    return repondre(201, vueProgramme(p));
+  }
+  let m = chemin.match(/^\/api\/campus\/programmes\/([^/]+)(\/publication|\/ues)?$/);
+  if (m) {
+    const p = programmeDe(m[1]);
+    if (!p) return refuser(404, "RESSOURCE_INTROUVABLE", "Programme introuvable.");
+    if (!m[2] && req.method === "GET") return repondre(200, vueProgramme(p));
+    if (m[2] === "/publication" && req.method === "PATCH") {
+      if (!admin) return refuser(403, "ACCES_REFUSE", "Réservé à l'administrateur.");
+      if (p.etat === "PUBLIE") return refuser(422, "PROGRAMME_DEJA_PUBLIE", "Ce programme est déjà publié.");
+      p.etat = "PUBLIE";
+      return repondre(200, vueProgramme(p));
+    }
+    if (m[2] === "/ues" && req.method === "GET") return repondre(200, UES.filter(u => u.programmeId === p.id).map(vueUe));
+    if (m[2] === "/ues" && req.method === "POST") {
+      if (!admin) return refuser(403, "ACCES_REFUSE", "Réservé à l'administrateur.");
+      const corps = enJson(await lireBrut(req));
+      if (!corpsExact(corps, ["code", "intitule", "credits"]) || typeof corps.code !== "string" || !corps.code.trim() || corps.code.length > 50
+        || typeof corps.intitule !== "string" || !corps.intitule.trim() || !Number.isInteger(corps.credits) || corps.credits < 1) return ecart(corps);
+      if (p.etat !== "BROUILLON") return refuser(422, "PROGRAMME_NON_MODIFIABLE", "Un programme publié ou archivé ne peut plus être modifié.");
+      const u = { id: uuid(), programmeId: p.id, code: corps.code, intitule: corps.intitule, credits: corps.credits, creeLe: new Date().toISOString() };
+      UES.push(u);
+      return repondre(201, vueUe(u));
+    }
+  }
+  m = chemin.match(/^\/api\/campus\/ues\/([^/]+)\/matieres$/);
+  if (m) {
+    const ue = UES.find(u => u.id === m[1] && programmeDe(u.programmeId));
+    if (!ue) return refuser(404, "RESSOURCE_INTROUVABLE", "Unité d'enseignement introuvable.");
+    if (req.method === "GET") return repondre(200, MATIERES.filter(x => x.ueId === ue.id));
+    if (req.method === "POST") {
+      if (!admin) return refuser(403, "ACCES_REFUSE", "Réservé à l'administrateur.");
+      const corps = enJson(await lireBrut(req));
+      if (!corpsExact(corps, ["intitule", "coefficient"], ["formateurId"]) || typeof corps.intitule !== "string" || !corps.intitule.trim()
+        || typeof corps.coefficient !== "number" || corps.coefficient < 0.01 || (corps.formateurId !== undefined && typeof corps.formateurId !== "string")) return ecart(corps);
+      if (programmeDe(ue.programmeId).etat !== "BROUILLON") return refuser(422, "PROGRAMME_NON_MODIFIABLE", "Un programme publié ou archivé ne peut plus être modifié.");
+      if (corps.formateurId && !rolesDans(corps.formateurId, institution).includes("FORMATEUR")) {
+        return refuser(422, "FORMATEUR_INVALIDE", "Le formateur affecté doit être membre de l'institution avec le rôle FORMATEUR.");
+      }
+      const x = { id: uuid(), ueId: ue.id, formateurId: corps.formateurId ?? null, intitule: corps.intitule, coefficient: corps.coefficient, creeLe: new Date().toISOString() };
+      MATIERES.push(x);
+      return repondre(201, x);
+    }
+  }
+  if (chemin === "/api/campus/inscriptions" && req.method === "POST") {
+    if (!admin) return refuser(403, "ACCES_REFUSE", "Réservé à l'administrateur.");
+    const corps = enJson(await lireBrut(req));
+    if (!corpsExact(corps, ["etudiantId", "programmeId"]) || typeof corps.etudiantId !== "string" || !corps.etudiantId.trim() || corps.etudiantId.length > 64) return ecart(corps);
+    const p = programmeDe(corps.programmeId);
+    if (!p) return refuser(404, "RESSOURCE_INTROUVABLE", "Programme introuvable.");
+    if (p.etat !== "PUBLIE") return refuser(422, "PROGRAMME_NON_PUBLIE", "Impossible d'inscrire un étudiant à un programme non publié.");
+    const roles = rolesDans(corps.etudiantId.trim(), institution);
+    if (roles.length === 0) return refuser(422, "ETUDIANT_HORS_INSTITUTION", "Cet étudiant n'appartient pas à cette institution.");
+    if (!roles.includes("ETUDIANT")) return refuser(422, "ROLE_ETUDIANT_REQUIS", "L'utilisateur ne détient pas le rôle ETUDIANT dans cette institution.");
+    if (INSCRIPTIONS.some(i => i.etudiantId === corps.etudiantId.trim() && i.programmeId === p.id)) return refuser(409, "INSCRIPTION_EXISTANTE", "Cet étudiant est déjà inscrit à ce programme.");
+    const i = { id: uuid(), etudiantId: corps.etudiantId.trim(), programmeId: p.id, dateInscription: new Date().toISOString().slice(0, 10), etat: "ACTIVE", creeLe: new Date().toISOString() };
+    INSCRIPTIONS.push(i);
+    return repondre(201, i);
+  }
+  m = chemin.match(/^\/api\/campus\/inscriptions\/programmes\/([^/]+)$/);
+  if (m && req.method === "GET") {
+    const p = programmeDe(m[1]);
+    if (!p) return refuser(404, "RESSOURCE_INTROUVABLE", "Programme introuvable.");
+    return pageDe(INSCRIPTIONS.filter(i => i.programmeId === p.id));
+  }
+  m = chemin.match(/^\/api\/campus\/inscriptions\/([^/]+)\/etat$/);
+  if (m && req.method === "PATCH") {
+    if (!admin) return refuser(403, "ACCES_REFUSE", "Réservé à l'administrateur.");
+    const corps = enJson(await lireBrut(req));
+    if (!corpsExact(corps, ["etat"]) || !["ACTIVE", "SUSPENDUE", "ANNULEE"].includes(corps.etat)) return ecart(corps);
+    const i = INSCRIPTIONS.find(x => x.id === m[1] && programmeDe(x.programmeId));
+    if (!i) return refuser(404, "RESSOURCE_INTROUVABLE", "Inscription introuvable.");
+    const permises = { ACTIVE: ["SUSPENDUE", "ANNULEE"], SUSPENDUE: ["ACTIVE", "ANNULEE"], ANNULEE: [] }[i.etat];
+    if (!permises.includes(corps.etat)) return refuser(422, "TRANSITION_INSCRIPTION_INVALIDE", `Transition interdite de ${i.etat} vers ${corps.etat}.`);
+    i.etat = corps.etat;
+    if (corps.etat === "ANNULEE") for (const c of CLASSES) if (c.programmeId === i.programmeId) c.membres = c.membres.filter(u => u !== i.etudiantId);
+    return repondre(200, i);
+  }
+  return false;
+}
 /** Rôles dans chaque institution, comme GET /api/moi et AutorisationsCampus. */
 const ROLES_INSTITUTIONS = {
   "u-public": [],
@@ -247,6 +367,10 @@ async function routeAdministrateur(req, res, c, sous, membreId, erreurApi) {
     if (roles.length === 0) { erreurApi(422, "UTILISATEUR_HORS_INSTITUTION", "L'utilisateur n'appartient pas à cette institution."); return true; }
     const attendu = corps.role === "FORMATEUR" ? "FORMATEUR" : "ETUDIANT";
     if (!roles.includes(attendu)) { erreurApi(422, "ROLE_CAMPUS_INCOMPATIBLE", `L'utilisateur ne possède pas le rôle ${attendu} dans l'institution.`); return true; }
+    if (corps.role !== "FORMATEUR" && c.programmeId
+      && !INSCRIPTIONS.some(i => i.etudiantId === corps.utilisateurId.trim() && i.programmeId === c.programmeId && i.etat === "ACTIVE")) {
+      erreurApi(422, "ETUDIANT_NON_INSCRIT", "L'étudiant doit avoir une inscription active au programme de la classe."); return true;
+    }
     const liste = c[CHAMPS_ROLE[corps.role]];
     if (liste.includes(corps.utilisateurId.trim())) { erreurApi(409, "MEMBRE_EXISTANT", "Cet utilisateur possède déjà ce rôle dans la classe."); return true; }
     liste.push(corps.utilisateurId.trim());
@@ -316,9 +440,7 @@ http.createServer(async (req, res) => {
     const chemin = req.url.split("?")[0];
     const page = elements => json(res, 200, { elements, page: 0, taille: 100, total: elements.length, pages: 1 });
     const admin = rolesDans(sub, institution).includes("ADMINISTRATEUR");
-    if (chemin === "/api/campus/programmes" && req.method === "GET") {
-      return page(PROGRAMMES.filter(p => p.institutionId === institution).map(p => ({ id: p.id, intitule: p.intitule, annee: p.annee, version: p.version, etat: p.etat, creeLe: p.creeLe })));
-    }
+    if (await routeProgrammes(req, res, chemin, institution, sub, admin, erreurApi)) return;
     if (chemin === "/api/campus/classes" && req.method === "GET") {
       // L'administrateur voit toutes les classes de l'institution (ClasseVirtuelleService.listerClasses).
       return page(CLASSES.filter(c => c.institutionId === institution && (admin || c.membres.includes(sub) || c.formateurs.includes(sub))).map(vueClasse));

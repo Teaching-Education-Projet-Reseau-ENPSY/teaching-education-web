@@ -1,9 +1,9 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { redirect, unstable_rethrow } from "next/navigation";
-import { ErreurAppelApi } from "@/api/erreurs";
+import { redirect } from "next/navigation";
 import { ajouterMembre, archiverClasse, creerClasse, retirerMembre } from "./api-campus";
-import { lireNouveauMembre, lireNouvelleClasse, refusConnu, type ErreurClasse, type ErreurMembre, type RefusConnu } from "./regles";
+import { refusDe as refus, type Refus } from "./refus";
+import { lireNouveauMembre, lireNouvelleClasse, type ErreurClasse, type ErreurMembre } from "./regles";
 
 /**
  * Actions de l'administrateur de l'institution sur les classes (contrat campus.yaml,
@@ -12,7 +12,6 @@ import { lireNouveauMembre, lireNouvelleClasse, refusConnu, type ErreurClasse, t
  * vers la fermeture de session par appelApi (d'où unstable_rethrow en premier).
  */
 
-export type Refus = RefusConnu | "nonAdministrateur" | "introuvable" | "indisponible";
 export type EtatClasse = { erreurs?: ErreurClasse[]; refus?: Refus } | undefined;
 export type EtatMembre = { erreurs?: ErreurMembre[]; refus?: Refus; ajoute?: string } | undefined;
 export type EtatSimple = { refus?: Refus } | undefined;
@@ -20,16 +19,6 @@ export type EtatSimple = { refus?: Refus } | undefined;
 const PAGE_LISTE = "/institution/classes";
 const pageClasse = (classeId: string) => `${PAGE_LISTE}/${classeId}`;
 
-function refus(e: unknown): Refus {
-  unstable_rethrow(e);
-  if (e instanceof ErreurAppelApi) {
-    const connu = refusConnu(e.code);
-    if (connu) return connu;
-    if (e.status === 403) return "nonAdministrateur";
-    if (e.status === 404) return "introuvable";
-  }
-  return "indisponible";
-}
 
 /** Création : on ouvre la nouvelle classe, pour y affecter aussitôt formateurs et étudiants. */
 export async function creer(_etat: EtatClasse, formulaire: FormData): Promise<EtatClasse> {

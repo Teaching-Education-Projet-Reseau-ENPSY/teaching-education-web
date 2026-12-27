@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compterMembres, lireNouveauMembre, lireNouvelleClasse, lireNouvelleRessource, refusConnu } from "@/features/campus/regles";
+import { compterMembres, lireNouveauMembre, lireNouveauProgramme, lireNouvelleClasse, lireNouvelleMatiere, lireNouvelleRessource, lireNouvelleUe, refusConnu, transitionsPermises } from "@/features/campus/regles";
 
 const formulaire = (champs: Record<string, string>) => {
   const f = new FormData();
@@ -64,5 +64,32 @@ describe("refusConnu", () => {
   it("garde les refus métier de l'API, pas les autres codes", () => {
     expect(refusConnu("MEMBRE_EXISTANT")).toBe("MEMBRE_EXISTANT");
     expect(refusConnu("ACCES_REFUSE")).toBeNull();
+  });
+});
+
+describe("programmes : formulaires (ProgrammeController)", () => {
+  it("programme : intitulé et année requis", () => {
+    expect(lireNouveauProgramme(formulaire({ intitule: " Licence ", annee: "2026-2027" }))).toEqual({ programme: { intitule: "Licence", annee: "2026-2027" } });
+    expect(lireNouveauProgramme(formulaire({}))).toEqual({ erreurs: ["intitule", "annee"] });
+  });
+  it("UE : crédits entiers, au moins 1", () => {
+    expect(lireNouvelleUe(formulaire({ code: "RES201", intitule: "Routage", credits: "4" }))).toEqual({ ue: { code: "RES201", intitule: "Routage", credits: 4 } });
+    for (const credits of ["0", "2.5", "", "abc"]) {
+      expect(lireNouvelleUe(formulaire({ code: "X", intitule: "Y", credits }))).toEqual({ erreurs: ["credits"] });
+    }
+    expect(lireNouvelleUe(formulaire({ code: "x".repeat(51), intitule: "", credits: "3" }))).toEqual({ erreurs: ["code", "intitule"] });
+  });
+  it("matière : coefficient avec virgule française, au moins 0,01 ; formateur facultatif", () => {
+    expect(lireNouvelleMatiere(formulaire({ intitule: "OSPF", coefficient: "1,5", formateurId: "" }))).toEqual({ matiere: { intitule: "OSPF", coefficient: 1.5 } });
+    expect(lireNouvelleMatiere(formulaire({ intitule: "BGP", coefficient: "2", formateurId: " u-formateur " })))
+      .toEqual({ matiere: { intitule: "BGP", coefficient: 2, formateurId: "u-formateur" } });
+    for (const coefficient of ["0", "0.001", "-1", "", "deux"]) {
+      expect(lireNouvelleMatiere(formulaire({ intitule: "X", coefficient }))).toEqual({ erreurs: ["coefficient"] });
+    }
+  });
+  it("inscription : une inscription annulée est définitive", () => {
+    expect(transitionsPermises("ACTIVE")).toEqual(["SUSPENDUE", "ANNULEE"]);
+    expect(transitionsPermises("SUSPENDUE")).toEqual(["ACTIVE", "ANNULEE"]);
+    expect(transitionsPermises("ANNULEE")).toEqual([]);
   });
 });

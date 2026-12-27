@@ -130,3 +130,87 @@ export function ajouterMembre(classeId: string, membre: NouveauMembre) {
 export function retirerMembre(classeId: string, membreId: string) {
   return appelApi(`${chemin(classeId)}/membres/${encodeURIComponent(membreId)}`, { methode: "DELETE", schema: z.undefined(), institution: true });
 }
+
+// ------------------------------------------------------------------ programmes (ProgrammeService, InscriptionService)
+// Un programme se construit en brouillon (UE, matières), puis se publie : il est alors figé, et
+// seuls ses étudiants inscrits peuvent rejoindre les classes qui lui sont rattachées.
+
+export const Ue = z.object({
+  id: z.string(),
+  programmeId: z.string(),
+  code: z.string(),
+  intitule: z.string(),
+  credits: z.number(),
+  creeLe: z.string().optional()
+});
+export type Ue = z.infer<typeof Ue>;
+
+export const Matiere = z.object({
+  id: z.string(),
+  ueId: z.string(),
+  formateurId: z.string().nullable().optional(),
+  intitule: z.string(),
+  coefficient: z.number(),
+  creeLe: z.string().optional()
+});
+export type Matiere = z.infer<typeof Matiere>;
+
+export const EtatInscription = z.enum(["ACTIVE", "SUSPENDUE", "ANNULEE"]);
+export type EtatInscription = z.infer<typeof EtatInscription>;
+export const Inscription = z.object({
+  id: z.string(),
+  etudiantId: z.string(),
+  programmeId: z.string(),
+  dateInscription: z.string(),
+  etat: EtatInscription,
+  creeLe: z.string().optional()
+});
+export type Inscription = z.infer<typeof Inscription>;
+
+const cheminProgramme = (programmeId: string) => `/api/campus/programmes/${encodeURIComponent(programmeId)}`;
+/**
+ * Matières d'une UE : /api/campus/ues/{ueId}/matieres, la route du code de M4
+ * (ProgrammeController). Le contrat campus.yaml annonce /api/campus/programmes/ues/{ueId}/matieres,
+ * qui n'existe pas : écart signalé à M4.
+ */
+const cheminMatieres = (ueId: string) => `/api/campus/ues/${encodeURIComponent(ueId)}/matieres`;
+
+export function programme(programmeId: string) {
+  return appelApi(cheminProgramme(programmeId), { schema: Programme, institution: true });
+}
+
+export function creerProgramme(corps: { intitule: string; annee: string }) {
+  return appelApi("/api/campus/programmes", { methode: "POST", corps, schema: Programme, institution: true });
+}
+
+export function publierProgramme(programmeId: string) {
+  return appelApi(`${cheminProgramme(programmeId)}/publication`, { methode: "PATCH", schema: Programme, institution: true });
+}
+
+export function uesDe(programmeId: string) {
+  return appelApi(`${cheminProgramme(programmeId)}/ues`, { schema: z.array(Ue), institution: true });
+}
+
+export function ajouterUe(programmeId: string, corps: { code: string; intitule: string; credits: number }) {
+  return appelApi(`${cheminProgramme(programmeId)}/ues`, { methode: "POST", corps, schema: Ue, institution: true });
+}
+
+export function matieresDe(ueId: string) {
+  return appelApi(cheminMatieres(ueId), { schema: z.array(Matiere), institution: true });
+}
+
+export function ajouterMatiere(ueId: string, corps: { intitule: string; coefficient: number; formateurId?: string }) {
+  return appelApi(cheminMatieres(ueId), { methode: "POST", corps, schema: Matiere, institution: true });
+}
+
+export function inscriptionsDe(programmeId: string) {
+  return appelApi(`/api/campus/inscriptions/programmes/${encodeURIComponent(programmeId)}?page=0&taille=100`, { schema: page(Inscription), institution: true });
+}
+
+export function inscrire(corps: { etudiantId: string; programmeId: string }) {
+  return appelApi("/api/campus/inscriptions", { methode: "POST", corps, schema: Inscription, institution: true });
+}
+
+export function changerEtatInscription(inscriptionId: string, etat: EtatInscription) {
+  return appelApi(`/api/campus/inscriptions/${encodeURIComponent(inscriptionId)}/etat`, { methode: "PATCH", corps: { etat }, schema: Inscription, institution: true });
+}
