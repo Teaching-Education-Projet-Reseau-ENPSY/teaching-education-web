@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { SsoError, startLogin } from "@/kernel/server/yowauth-sso";
 import { jetonsSso } from "@/session/jetons";
-import { ConfigurationSsoManquante, configSso, ecrireAttente, erreurSso, erreurSsoSure, inviteSure, lireAttente, origineWeb } from "@/session/sso";
+import type { WorkContext } from "@/kernel/server/yowauth-sso";
+import { ConfigurationSsoManquante, choixDuContexte, configSso, contexteDeLInstitution, ecrireAttente, erreurSso, erreurSsoSure, inviteSure, lireAttente, origineWeb } from "@/session/sso";
 import { dansSecondes, jeton } from "./outils";
 
 const ENV = {
@@ -90,5 +91,36 @@ describe("jetonsSso : jetons rendus par YowAuth", () => {
     expect(r.renouvellement).toBeNull();
     expect(r.accesExpireDans).toBeGreaterThan(590);
     expect(r.renouvellementExpireDans).toBe(14 * 24 * 3600);
+  });
+});
+
+const contexte = (o: Partial<WorkContext>): WorkContext => ({
+  tenantId: "t", organizationId: "org-isl", organizationName: "ISL", organizationCode: "ISL", organizationWide: false,
+  agencies: [{ agencyId: "annexe", code: "ANX", name: "Annexe", headquarter: false }, { agencyId: "siege", code: "SIE", name: "Siège", headquarter: true }],
+  eligible: true, reason: null, current: false, ...o
+});
+
+describe("contexteDeLInstitution", () => {
+  const contextes = [contexte({}), contexte({ organizationId: "org-ensp", organizationCode: "ENSP" })];
+  it("retrouve l'organisation par son identifiant Kernel (administrateur)", () => {
+    expect(contexteDeLInstitution(contextes, { organisationKernelId: "org-ensp", code: "ISL" })?.organizationId).toBe("org-ensp");
+  });
+  it("sinon par le code de l'institution, sans tenir compte de la casse ni des espaces", () => {
+    expect(contexteDeLInstitution(contextes, { code: " ensp " })?.organizationId).toBe("org-ensp");
+  });
+  it("organisation inconnue ou non abonnée : aucun contexte", () => {
+    expect(contexteDeLInstitution(contextes, { code: "AUTRE" })).toBeNull();
+    expect(contexteDeLInstitution(contextes, {})).toBeNull();
+    expect(contexteDeLInstitution([contexte({ eligible: false, reason: "NOT_SUBSCRIBED" })], { code: "ISL" })).toBeNull();
+  });
+});
+
+describe("choixDuContexte", () => {
+  it("organisation à agences : le siège, sinon la première agence", () => {
+    expect(choixDuContexte(contexte({}))).toEqual({ tenantId: "t", organizationId: "org-isl", agencyId: "siege" });
+    expect(choixDuContexte(contexte({ agencies: [{ agencyId: "a1", code: "A1", name: "A1", headquarter: false }] })).agencyId).toBe("a1");
+  });
+  it("organisation entière : pas d'agence", () => {
+    expect(choixDuContexte(contexte({ organizationWide: true })).agencyId).toBeNull();
   });
 });

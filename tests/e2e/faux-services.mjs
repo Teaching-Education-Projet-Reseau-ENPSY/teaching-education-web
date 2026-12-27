@@ -78,7 +78,11 @@ const EMAILS = Object.fromEntries(COMPTES_PORTAIL.map(c => [c.sub, c.email]));
 
 const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
 // Le jeton porte l'e-mail réel du compte, comme celui du Kernel (claim email).
-const jeton = (sub, duree) => `${b64({ alg: "none" })}.${b64({ sub, email: EMAILS[sub] ?? `${sub}@exemple.cm`, preferredUsername: sub, tenantId: "t", exp: Math.floor(Date.now() / 1000) + duree })}.sig`;
+// Organisation Kernel de la session de chaque utilisateur (claim organizationId) : posée à la
+// connexion, changée par switch-context, gardée par le renouvellement.
+const orgCourante = new Map();
+const jeton = (sub, duree) => `${b64({ alg: "none" })}.${b64({ sub, email: EMAILS[sub] ?? `${sub}@exemple.cm`, preferredUsername: sub, tenantId: "t", organizationId: orgCourante.get(sub) ?? null, exp: Math.floor(Date.now() / 1000) + duree })}.sig`;
+const contenuJeton = req => { try { return JSON.parse(Buffer.from((req.headers.authorization ?? "").split(".")[1] ?? "", "base64url").toString()); } catch { return {}; } };
 const lireBrut = req => new Promise(r => { let d = ""; req.on("data", c => (d += c)); req.on("end", () => r(d)); });
 const enJson = brut => { try { return brut ? JSON.parse(brut) : {}; } catch { return {}; } };
 const json = (res, code, corps) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(corps)); };
@@ -112,12 +116,47 @@ function echangerCode(req, res, brut) {
   c.utilise = true;
   if (createHash("sha256").update(f.code_verifier, "ascii").digest("base64url") !== c.challenge) return json(res, 400, { error: "invalid_grant" });
   const compte = COMPTES_PORTAIL.find(x => x.sub === c.sub);
+  orgCourante.set(c.sub, compte?.organisation ?? null);
   res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
   res.end(JSON.stringify({
     access_token: jeton(c.sub, dureeJeton), token_type: "Bearer", expires_in: dureeJeton,
     refresh_token: `rt-${c.sub}`, refresh_expires_in: 1209600, scope: "openid",
     tenant_id: "t", organization_id: compte?.organisation ?? null, agency_id: null, user_id: c.sub
   }));
+}
+
+// Organisations Kernel des institutions : M3 les crée avec le code de l'institution.
+const ORGANISATIONS = {
+  [INSTITUTION_1]: { organizationId: "org-isl", code: "ISL", nom: "Institut Supérieur de Logistique" },
+  [INSTITUTION_2]: { organizationId: "org-ensp", code: "ENSP", nom: "École Nationale Supérieure Polytechnique" }
+};
+const contextesTest = { mfa: [], nonEligibles: [] };
+
+/** GET /api/auth/me/contexts et POST /api/auth/switch-context (SDK YowAuth : listWorkContexts, switchWorkContext). */
+function routeContextes(req, res, chemin, corps) {
+  if (req.headers["x-client-id"] !== CLIENT.id || req.headers["x-api-key"] !== CLIENT.secret) return ko(res, 401, "Application non identifiée", "INVALID_CLIENT");
+  const { sub, organizationId: courante = null } = contenuJeton(req);
+  if (!sub) return ko(res, 401, "Unauthorized");
+  const contextes = (ROLES_INSTITUTIONS[sub] ?? []).map(i => ORGANISATIONS[i.institutionId]).filter(Boolean).map(o => ({
+    tenantId: "t", organizationId: o.organizationId, organizationName: o.nom, organizationCode: o.code, organizationWide: false,
+    agencies: [{ agencyId: `${o.organizationId}-annexe`, code: "ANX", name: "Annexe", headquarter: false }, { agencyId: `${o.organizationId}-siege`, code: "SIE", name: "Siège", headquarter: true }],
+    eligible: !contextesTest.nonEligibles.includes(o.organizationId), reason: contextesTest.nonEligibles.includes(o.organizationId) ? "NOT_SUBSCRIBED" : null,
+    current: o.organizationId === courante
+  }));
+  if (chemin === "/api/auth/me/contexts" && req.method === "GET") return ok(res, { contexts: contextes });
+  if (chemin === "/api/auth/switch-context" && req.method === "POST") {
+    const ecart = ecartContrat(chemin, corps);
+    if (ecart) { violations.push(ecart); return ko(res, 400, "Requête non conforme au contrat", "CONTRAT"); }
+    const cible = contextes.find(c => c.tenantId === corps.tenantId && c.organizationId === corps.organizationId);
+    if (!cible || !cible.eligible) return ko(res, 403, "Organisation non accessible.", "CONTEXT_FORBIDDEN");
+    if (!cible.organizationWide && !cible.agencies.some(a => a.agencyId === corps.agencyId)) return ko(res, 403, "Agence requise.", "AGENCY_REQUIRED");
+    journal.push({ service: "kernel", chemin: "switch-context", parametres: { organizationId: corps.organizationId, agencyId: corps.agencyId } });
+    if (contextesTest.mfa.includes(corps.organizationId)) return ok(res, { nextStep: "CONFIRM_MFA", mfaToken: "mfa-test" });
+    orgCourante.set(sub, corps.organizationId);
+    return ok(res, { nextStep: "DONE", selectedTenantId: "t", selectedOrganizationId: corps.organizationId, selectedAgencyId: corps.agencyId,
+      session: { accessToken: jeton(sub, 3600), expiresInSeconds: 3600, refreshToken: `rt-${sub}`, refreshExpiresInSeconds: 86400 } });
+  }
+  return ko(res, 404, "Inconnu");
 }
 
 // ------------------------------------------------------------------ faux Kernel
@@ -131,7 +170,9 @@ http.createServer(async (req, res) => {
   if (chemin === "/_test/etat-compte") { if (corps.code) comptesFermes.set(corps.sub, corps.code); else comptesFermes.delete(corps.sub); return json(res, 200, {}); }
   // Fige (figee: true) ou change l'état de la dernière demande d'export d'un compte.
   if (chemin === "/_test/export") { const e = exportsDe(corps.sub)[0]; if (e) Object.assign(e, corps.modif); return json(res, 200, {}); }
-  if (chemin === "/_test/reinitialiser") { exportsDonnees.clear(); journal.length = 0; violations.length = 0; dureeJeton = 3600; codes.clear(); comptesFermes.clear(); consentementsInitiaux(); ressourcesInitiales(); classesInitiales(); programmesInitiaux(); return json(res, 200, {}); }
+  // Contexte Kernel : second facteur exigé (mfa) ou organisation non abonnée (nonEligibles).
+  if (chemin === "/_test/contextes") { contextesTest.mfa = corps.mfa ?? []; contextesTest.nonEligibles = corps.nonEligibles ?? []; return json(res, 200, {}); }
+  if (chemin === "/_test/reinitialiser") { contextesTest.mfa = []; contextesTest.nonEligibles = []; orgCourante.clear(); exportsDonnees.clear(); journal.length = 0; violations.length = 0; dureeJeton = 3600; codes.clear(); comptesFermes.clear(); consentementsInitiaux(); ressourcesInitiales(); classesInitiales(); programmesInitiaux(); return json(res, 200, {}); }
 
   journal.push({ service: "kernel", chemin, cleApi: req.headers["x-api-key"] ?? null, tenant: req.headers["x-tenant-id"] ?? null });
   if (chemin === "/oauth2/token" && req.method === "POST") return echangerCode(req, res, brut);
@@ -139,6 +180,8 @@ http.createServer(async (req, res) => {
     violations.push({ chemin, raison: "route interdite au web depuis le SSO" });
     return ko(res, 404, "Interdit");
   }
+  // Le SDK envoie le jeton, X-Client-Id et X-Api-Key, sans X-Tenant-Id (le tenant est dans le jeton).
+  if (chemin === "/api/auth/me/contexts" || chemin === "/api/auth/switch-context") return routeContextes(req, res, chemin, corps);
   if (!req.headers["x-api-key"] || !req.headers["x-client-id"] || !req.headers["x-tenant-id"]) return ko(res, 401, "Application non identifiée");
   const ecart = ecartContrat(chemin, corps);
   if (ecart) { violations.push(ecart); return ko(res, 400, "Requête non conforme au contrat", "CONTRAT"); }
@@ -519,7 +562,7 @@ function routePublique(req, res, erreurApi) {
 // ------------------------------------------------------------------ fausse API (contrat socle.yaml)
 http.createServer(async (req, res) => {
   const auth = req.headers.authorization ?? "";
-  journal.push({ service: "api", chemin: req.url, institution: req.headers["x-institution-id"] ?? null, jeton: auth.startsWith("Bearer ") });
+  journal.push({ service: "api", chemin: req.url, institution: req.headers["x-institution-id"] ?? null, jeton: auth.startsWith("Bearer "), organisation: contenuJeton(req).organizationId ?? null });
   const archive = /^\/api\/public\/comptes\/exports\/([0-9a-f-]{36})\/archive\?expire=(\d+)&signature=([\w-]+)$/.exec(req.url);
   if (archive) {
     if (auth) violations.push({ chemin: req.url, raison: "jeton envoyé au lien signé" });
@@ -661,6 +704,15 @@ http.createServer(async (req, res) => {
         if (!publication && req.method === "DELETE") { RESSOURCES.splice(RESSOURCES.indexOf(r), 1); res.writeHead(204); return res.end(); }
       }
     }
+  }
+  // GET /api/institutions/{id} (institutions.yaml) : résumé pour un membre, dossier pour un administrateur.
+  const fiche = /^\/api\/institutions\/([^/?]+)$/.exec(req.url);
+  if (fiche && req.method === "GET") {
+    const o = ORGANISATIONS[fiche[1]];
+    const roles = rolesDans(sub, fiche[1]);
+    if (!o || roles.length === 0) return erreurApi(404, "RESSOURCE_INTROUVABLE", "Institution introuvable.");
+    const resume = { nom: o.nom, code: o.code, badgeVerifie: true };
+    return json(res, 200, roles.includes("ADMINISTRATEUR") ? { id: fiche[1], ...resume, etat: "VERIFIEE", organisationKernelId: o.organizationId } : resume);
   }
   if (req.url === "/api/moi") {
     const institutions = ROLES_INSTITUTIONS[sub] ?? [];

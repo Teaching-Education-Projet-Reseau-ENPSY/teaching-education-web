@@ -148,7 +148,8 @@ export const comptes = {
     titre: "Choisir un campus",
     description: "Votre compte appartient à plusieurs institutions. Choisissez celle où vous voulez travailler ; vous pourrez en changer plus tard.",
     roles: "Rôles",
-    entrer: "Entrer"
+    entrer: "Entrer",
+    verifiee: "Institution vérifiée"
   },
   menu: {
     monProfil: "Mon profil",

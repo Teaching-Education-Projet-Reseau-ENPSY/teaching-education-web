@@ -150,7 +150,8 @@ export const comptes: Dictionnaire["comptes"] = {
     titre: "Choose a campus",
     description: "Your account belongs to several institutions. Choose the one you want to work in; you can switch later.",
     roles: "Roles",
-    entrer: "Enter"
+    entrer: "Enter",
+    verifiee: "Verified institution"
   },
   menu: {
     monProfil: "My profile",

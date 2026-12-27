@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 const KERNEL = "http://localhost:9101";
 export const PORTAIL = "http://localhost:9103";
-type Entree = { service: string; chemin: string; institution?: string | null; jeton?: boolean; tenant?: string | null; cleApi?: string | null; prompt?: string | null; parametres?: Record<string, string>; retour?: string | null; corps?: unknown };
+type Entree = { service: string; chemin: string; institution?: string | null; jeton?: boolean; tenant?: string | null; cleApi?: string | null; prompt?: string | null; parametres?: Record<string, string>; retour?: string | null; corps?: unknown; organisation?: string | null };
 type Journal = { journal: Entree[]; violations: unknown[] };
 
 export async function journal(): Promise<Journal> {
@@ -11,6 +11,10 @@ export async function journal(): Promise<Journal> {
 /** Ferme (COMPTE_SUPPRIME, COMPTE_SUSPENDU) ou rouvre (null) un compte côté fausse API. */
 export async function etatCompte(sub: string, code: "COMPTE_SUPPRIME" | "COMPTE_SUSPENDU" | null) {
   await fetch(`${KERNEL}/_test/etat-compte`, { method: "POST", body: JSON.stringify({ sub, code }) });
+}
+/** Contexte Kernel simulé : second facteur exigé ou organisation non abonnée à l'application. */
+export async function contextes(reglages: { mfa?: string[]; nonEligibles?: string[] }) {
+  await fetch(`${KERNEL}/_test/contextes`, { method: "POST", body: JSON.stringify(reglages) });
 }
 export async function dureeJeton(secondes: number) {
   await fetch(`${KERNEL}/_test/duree-jeton`, { method: "POST", body: JSON.stringify({ secondes }) });

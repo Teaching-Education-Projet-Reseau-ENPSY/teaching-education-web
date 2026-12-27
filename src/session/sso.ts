@@ -1,4 +1,4 @@
-import { logoutUrl, SsoError, type PendingLogin, type YowAuthSsoConfig } from "@/kernel/server/yowauth-sso";
+import { logoutUrl, SsoError, type PendingLogin, type WorkContext, type YowAuthSsoConfig } from "@/kernel/server/yowauth-sso";
 import { suiteSure } from "@/features/comptes/regles";
 
 /*
@@ -101,3 +101,32 @@ export function erreurSso(e: unknown): ErreurSso {
 export function erreurSsoSure(valeur: unknown): ErreurSso | null {
   return ERREURS_SSO.find(e => e === valeur) ?? null;
 }
+
+// ----- Changement d'organisation (guide SSO : nouveaux jetons, jamais un simple en-tête)
+
+/**
+ * Organisation Kernel d'une institution. M3 crée l'organisation avec le code de l'institution
+ * (OrganisationKernelAdapter) ; l'identifiant n'est donné qu'aux administrateurs.
+ */
+export type CibleOrganisation = { organisationKernelId?: string | null; code?: string | null };
+
+/**
+ * Contexte Kernel où travailler pour cette institution : même identifiant d'organisation, sinon
+ * même code (casse ignorée). Null si aucun, ou si l'organisation n'ouvre pas notre application.
+ */
+export function contexteDeLInstitution(contextes: readonly WorkContext[], cible: CibleOrganisation): WorkContext | null {
+  const code = cible.code?.trim().toLowerCase();
+  const trouve = (cible.organisationKernelId ? contextes.find(c => c.organizationId === cible.organisationKernelId) : undefined)
+    ?? (code ? contextes.find(c => c.organizationCode?.trim().toLowerCase() === code) : undefined);
+  return trouve && trouve.eligible ? trouve : null;
+}
+
+/**
+ * Choix envoyé à switch-context : toute l'organisation si la personne y a droit, sinon son agence
+ * principale (siège), à défaut la première de ses agences.
+ */
+export function choixDuContexte(c: WorkContext): { tenantId: string; organizationId: string | null; agencyId: string | null } {
+  const agence = c.organizationWide ? null : (c.agencies.find(a => a.headquarter) ?? c.agencies[0] ?? null);
+  return { tenantId: c.tenantId, organizationId: c.organizationId, agencyId: agence?.agencyId ?? null };
+}
+
