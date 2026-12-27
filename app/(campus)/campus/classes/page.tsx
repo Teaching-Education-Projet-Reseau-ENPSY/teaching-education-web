@@ -11,13 +11,14 @@ export const metadata: Metadata = { title: "Mes classes" };
 export default async function MesClasses() {
   const t = await traductions();
   const c = t.campus;
-  const classes = (await mesClasses()).elements;
+  const lecture = await mesClasses();
+  const classes = lecture.elements;
   return (
     <div className="space-y-6">
       <EnTetePage titre={c.classes.titre} description={c.classes.description} />
       {classes.length === 0
         ? <EtatVide icone={BookOpen} titre={c.classes.aucune}>{c.classes.aucuneDetail}</EtatVide>
-        : <ListeClasses classes={classes} t={c} />}
+        : <ListeClasses classes={classes} t={c} total={lecture.total} />}
     </div>
   );
 }

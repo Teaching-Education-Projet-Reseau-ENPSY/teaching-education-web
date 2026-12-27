@@ -1,6 +1,9 @@
 import type { Dictionnaire } from "../fr";
 
 export const campus: Dictionnaire["campus"] = {
+  listePartielle: (affiches: number, total: number) => `Showing ${affiches} of ${total} items.`,
+  listeIndisponible: "The list could not be loaded",
+  listeIndisponibleDetail: "The campus service is not responding right now. Reload the page in a moment.",
   accueil: {
     titre: "My campus",
     description: "Your classes and their resources. Assignments and grades come with the assessment module.",
@@ -23,7 +26,7 @@ export const campus: Dictionnaire["campus"] = {
     aucune: "No resource yet",
     aucuneDetail: "You will be notified as soon as a trainer publishes a course sheet, a tutorial or a quiz.",
     version: (n: number) => `version ${n}`,
-    publieeLe: (date: string) => `published on ${date}`,
+    ajouteeLe: (date: string) => `added on ${date}`,
     aRendre: (date: string) => `Due before ${date}`,
     fichierBientot: "Opening the file will be available soon",
     plusMembre: "You are no longer part of this class",
@@ -39,6 +42,8 @@ export const campus: Dictionnaire["campus"] = {
       `${etudiants} student${etudiants === 1 ? "" : "s"}, ${formateurs} trainer${formateurs === 1 ? "" : "s"}`,
     archivee: "Archived class: read only, no resource can be added or published any more.",
     nonAffecte: "You are not assigned to this class",
+    pasFormateur: "You are not a trainer in this class",
+    pasFormateurDetail: "You are a member, but only its trainers can manage its resources.",
     nonAffecteDetail: "Only trainers assigned by the administrator can manage its resources.",
     ressources: "Resources",
     aucuneRessource: "No resource yet",

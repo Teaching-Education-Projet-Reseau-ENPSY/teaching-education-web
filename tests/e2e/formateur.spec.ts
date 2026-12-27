@@ -112,3 +112,12 @@ test("un étudiant n'a pas d'espace formateur", async ({ page }) => {
   await expect(page).toHaveURL("/campus");
   await expect(page.getByRole("link", { name: "Classes enseignées" })).toHaveCount(0);
 });
+
+test("membre de la classe sans le rôle de formateur : refus expliqué, aucun formulaire", async ({ page }) => {
+  await page.goto("/connexion");
+  await seConnecter(page, "campus@exemple.cm");
+  await expect(page).toHaveURL("/campus");
+  await page.goto("/campus/formateur/classes/c-reseaux");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Vous n'êtes pas formateur dans cette classe");
+  await expect(page.getByRole("button", { name: /Ajouter/ })).toHaveCount(0);
+});

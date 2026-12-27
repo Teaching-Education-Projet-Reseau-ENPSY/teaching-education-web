@@ -32,7 +32,7 @@ export async function choisirInstitution(formulaire: FormData): Promise<void> {
     // Départ SSO lancé ici, comme /api/auth/sso/start : une redirection de Server Action vers une
     // route serait suivie deux fois et laisserait un state orphelin.
     const { url, pending } = startLogin(configSso(), { prompt: "select_account" });
-    magasin.set(COOKIE_SSO, ecrireAttente({ ...pending, suite: destination }), optionsCookie(DUREE_SSO_S));
+    magasin.set(COOKIE_SSO, ecrireAttente({ ...pending, suite: destination, institution: id }), optionsCookie(DUREE_SSO_S));
     redirect(url);
   }
   const restant = magasin.get(COOKIE_RENOUVELLEMENT) ? 14 * 24 * 3600 : 0;

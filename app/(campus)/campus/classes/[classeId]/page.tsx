@@ -21,10 +21,10 @@ export default async function PageClasse({ params }: { params: Promise<{ classeI
   const t = await traductions();
   const c = t.campus;
 
-  let donnees: { classe: Classe; ressources: Ressource[] } | "retire";
+  let donnees: { classe: Classe; ressources: Ressource[]; total: number } | "retire";
   try {
     const [info, liste] = await Promise.all([lireClasse(classeId), ressourcesDe(classeId)]);
-    donnees = { classe: info, ressources: liste.elements };
+    donnees = { classe: info, ressources: liste.elements, total: liste.total };
   } catch (e) {
     unstable_rethrow(e);
     if (e instanceof ErreurAppelApi && (e.status === 404 || e.status === 400)) notFound();
@@ -58,7 +58,7 @@ export default async function PageClasse({ params }: { params: Promise<{ classeI
       <div className="mt-6">
         {publiees.length === 0
           ? <EtatVide icone={FileText} titre={c.classe.aucune}>{c.classe.aucuneDetail}</EtatVide>
-          : <ListeRessources ressources={publiees} t={c} formatDate={dateSelon(await langueCourante())} />}
+          : <ListeRessources ressources={publiees} t={c} formatDate={dateSelon(await langueCourante())} total={donnees.total} />}
       </div>
     </div>
   );

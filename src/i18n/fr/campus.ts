@@ -1,4 +1,7 @@
 export const campus = {
+  listePartielle: (affiches: number, total: number) => `Affichage limité à ${affiches} éléments sur ${total}.`,
+  listeIndisponible: "La liste n'a pas pu être chargée",
+  listeIndisponibleDetail: "Le service du campus ne répond pas pour l'instant. Rechargez la page dans un instant.",
   accueil: {
     titre: "Mon campus",
     description: "Vos classes et leurs ressources. Devoirs et notes arrivent avec le module d'évaluation.",
@@ -21,7 +24,7 @@ export const campus = {
     aucune: "Aucune ressource pour l'instant",
     aucuneDetail: "Vous serez prévenu dès qu'un formateur publiera une fiche, un TD ou un quiz.",
     version: (n: number) => `version ${n}`,
-    publieeLe: (date: string) => `publiée le ${date}`,
+    ajouteeLe: (date: string) => `ajoutée le ${date}`,
     aRendre: (date: string) => `À faire avant le ${date}`,
     fichierBientot: "Ouverture du fichier bientôt disponible",
     plusMembre: "Vous ne faites plus partie de cette classe",
@@ -38,6 +41,8 @@ export const campus = {
     archivee: "Classe archivée : consultation seule, plus aucune ressource ne peut y être ajoutée ni publiée.",
     nonAffecte: "Vous n'êtes pas affecté à cette classe",
     nonAffecteDetail: "Seuls les formateurs affectés par l'administrateur peuvent gérer ses ressources.",
+    pasFormateur: "Vous n'êtes pas formateur dans cette classe",
+    pasFormateurDetail: "Vous en êtes membre, mais seuls ses formateurs peuvent gérer ses ressources.",
     ressources: "Ressources",
     aucuneRessource: "Aucune ressource pour l'instant",
     aucuneRessourceDetail: "Ajoutez une fiche de cours, un TD ou un quiz : il restera en brouillon jusqu'à sa publication.",

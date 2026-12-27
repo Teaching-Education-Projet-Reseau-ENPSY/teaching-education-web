@@ -24,6 +24,8 @@ test("autre campus : nouveaux jetons dans l'organisation de ce campus, agence du
   await page.getByRole("button", { name: "Entrer" }).nth(1).click();
   await expect(page).toHaveURL("/institution");
   expect((await changements()).map(e => e.parametres)).toEqual([{ organizationId: "org-ensp", agencyId: "org-ensp-siege" }]);
+  // L'ancienne session (organisation de la connexion) est révoquée.
+  expect((await journal()).journal.filter(e => e.chemin === "logout").map(e => e.parametres?.refreshToken)).toEqual(["rt-u-multi"]);
   // Les appels suivants à notre API portent le nouveau jeton et l'institution choisie.
   expect(await page.evaluate(async () => (await fetch("/api/te/api/moi")).status)).toBe(200);
   expect((await journal()).journal.filter(e => e.service === "api").at(-1)).toMatchObject({ institution: ENSP, organisation: "org-ensp" });
@@ -57,4 +59,37 @@ test("organisation non abonnée : le campus reste accessible, sans changement de
   await page.getByRole("button", { name: "Entrer" }).nth(1).click();
   await expect(page).toHaveURL("/institution");
   expect(await changements()).toEqual([]);
+});
+
+test("un seul campus : la session passe dans son organisation dès le retour de YowAuth", async ({ page }) => {
+  await page.goto("/connexion");
+  await seConnecter(page, "etudiant-ensp@exemple.cm");
+  await expect(page).toHaveURL("/campus");
+  expect((await changements()).map(e => e.parametres?.organizationId)).toEqual(["org-ensp"]);
+  expect(await page.evaluate(async () => (await fetch("/api/te/api/moi")).status)).toBe(200);
+  expect((await journal()).journal.filter(e => e.service === "api").at(-1)).toMatchObject({ institution: ENSP, organisation: "org-ensp" });
+});
+
+test("second facteur : au retour de YowAuth, le campus choisi est gardé, sans nouveau choix", async ({ page }) => {
+  await contextes({ mfa: ["org-ensp"] });
+  await page.goto("/connexion");
+  await seConnecter(page, "multi@exemple.cm");
+  await page.getByRole("button", { name: "Entrer" }).nth(1).click();
+  await expect(page).toHaveURL(new RegExp(`^${PORTAIL}/authorize`));
+  await page.getByRole("link", { name: "Continuer : multi@exemple.cm", exact: true }).click();
+  await expect(page).toHaveURL("/institution");
+  expect(await page.evaluate(async () => (await fetch("/api/te/api/moi")).status)).toBe(200);
+  expect((await journal()).journal.filter(e => e.service === "api").at(-1)).toMatchObject({ institution: ENSP });
+  // Pas de seconde redirection vers YowAuth (pas de boucle).
+  expect((await journal()).journal.filter(e => e.service === "portail")).toHaveLength(2);
+});
+
+test("un seul campus et second facteur exigé : YowAuth le demande, puis arrivée sur le campus", async ({ page }) => {
+  await contextes({ mfa: ["org-ensp"] });
+  await page.goto("/connexion");
+  await seConnecter(page, "etudiant-ensp@exemple.cm");
+  await expect(page).toHaveURL(new RegExp(`^${PORTAIL}/authorize\\?.*prompt=select_account`));
+  await page.getByRole("link", { name: "Continuer : etudiant-ensp@exemple.cm", exact: true }).click();
+  await expect(page).toHaveURL("/campus");
+  expect((await journal()).journal.filter(e => e.service === "portail")).toHaveLength(2);
 });

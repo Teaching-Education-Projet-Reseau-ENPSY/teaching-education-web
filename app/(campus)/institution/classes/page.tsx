@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { School, ShieldX } from "lucide-react";
+import { CloudOff, School, ShieldX } from "lucide-react";
 import { EnTetePage, EtatVide, Panneau } from "@/components/commun/elements";
 import { FormulaireClasse } from "@/features/campus/administrateur";
-import { mesClasses, programmes } from "@/features/campus/api-campus";
+import { mesClasses, ouNull, programmes } from "@/features/campus/api-campus";
 import { ListeClasses } from "@/features/campus/composants";
 import { traductions } from "@/i18n/serveur";
 import { rolesCourants } from "@/session/serveur";
@@ -20,14 +20,17 @@ export default async function ClassesInstitution() {
   if (!(await rolesCourants()).includes("ADMINISTRATEUR")) {
     return <EtatVide icone={ShieldX} titre={a.refus.nonAdministrateur} titrePage />;
   }
-  const [classes, listeProgrammes] = await Promise.all([mesClasses(), programmes()]);
+  // API indisponible : état vide qui le dit, plutôt que la page d'erreur.
+  const [classes, listeProgrammes] = await Promise.all([ouNull(mesClasses()), ouNull(programmes())]);
   return (
     <div className="space-y-8">
       <EnTetePage titre={a.classesTitre} description={a.classesDescription} />
-      <Panneau className="p-5"><FormulaireClasse programmes={listeProgrammes.elements} /></Panneau>
-      {classes.elements.length === 0
-        ? <EtatVide icone={School} titre={a.aucuneClasse}>{a.aucuneClasseDetail}</EtatVide>
-        : <ListeClasses classes={classes.elements} t={c} base="/institution/classes" />}
+      <Panneau className="p-5"><FormulaireClasse programmes={listeProgrammes?.elements ?? []} /></Panneau>
+      {!classes
+        ? <EtatVide icone={CloudOff} titre={c.listeIndisponible}>{c.listeIndisponibleDetail}</EtatVide>
+        : classes.elements.length === 0
+          ? <EtatVide icone={School} titre={a.aucuneClasse}>{a.aucuneClasseDetail}</EtatVide>
+          : <ListeClasses classes={classes.elements} t={c} base="/institution/classes" total={classes.total} />}
     </div>
   );
 }

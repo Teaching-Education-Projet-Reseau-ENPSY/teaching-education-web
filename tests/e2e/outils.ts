@@ -16,6 +16,10 @@ export async function etatCompte(sub: string, code: "COMPTE_SUPPRIME" | "COMPTE_
 export async function contextes(reglages: { mfa?: string[]; nonEligibles?: string[] }) {
   await fetch(`${KERNEL}/_test/contextes`, { method: "POST", body: JSON.stringify(reglages) });
 }
+/** Panne simulée de notre API : les lectures (GET) sous ces préfixes répondent 503. */
+export async function pannes(prefixes: string[]) {
+  await fetch(`${KERNEL}/_test/pannes`, { method: "POST", body: JSON.stringify({ prefixes }) });
+}
 export async function dureeJeton(secondes: number) {
   await fetch(`${KERNEL}/_test/duree-jeton`, { method: "POST", body: JSON.stringify({ secondes }) });
 }

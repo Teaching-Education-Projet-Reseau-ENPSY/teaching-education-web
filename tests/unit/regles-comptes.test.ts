@@ -66,6 +66,10 @@ describe("destinationApresConnexion (retour de YowAuth)", () => {
   it("le consentement ne s'applique pas à un compte campus", () => {
     expect(destinationApresConnexion([isl], true, null)).toEqual({ chemin: "/campus", institutionId: "isl" });
   });
+  it("campus choisi avant le second facteur : repris s'il appartient toujours au compte", () => {
+    expect(destinationApresConnexion([isl, ensp], false, "/institution", "ensp")).toEqual({ chemin: "/institution", institutionId: "ensp" });
+    expect(destinationApresConnexion([isl, ensp], false, null, "inconnu")).toEqual({ chemin: "/choix-campus" });
+  });
 });
 
 describe("export des données (CU02, étapes 3-4)", () => {

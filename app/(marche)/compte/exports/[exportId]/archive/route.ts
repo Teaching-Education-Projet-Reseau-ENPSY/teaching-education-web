@@ -12,6 +12,7 @@ import { identifiantExportValide, lienTelechargementSur, refusExport, type Refus
 type Contexte = { params: Promise<{ exportId: string }> };
 
 const NOM_FICHIER = "mes-donnees-teaching-education.zip";
+const DELAI_REPONSE_MS = 30_000;
 const retour = (refus: RefusExport): never => redirect(`/compte?export=${refus}#mes-donnees`);
 
 export async function GET(_requete: Request, { params }: Contexte) {
@@ -29,14 +30,22 @@ export async function GET(_requete: Request, { params }: Contexte) {
   }
   if (!url) return retour("indisponible");
 
+  // Le délai ne borne que l'attente de la réponse : une grosse archive sur une connexion lente
+  // doit pouvoir se télécharger jusqu'au bout.
+  const attente = new AbortController();
+  const minuterie = setTimeout(() => attente.abort(), DELAI_REPONSE_MS);
   let archive: Response;
   try {
-    archive = await fetch(url, { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(30_000) });
+    archive = await fetch(url, { cache: "no-store", redirect: "error", signal: attente.signal });
   } catch {
     return retour("indisponible");
+  } finally {
+    clearTimeout(minuterie);
   }
   if (archive.status === 404) return retour("expire");
   if (!archive.ok || !archive.body) return retour("indisponible");
+  // Content-Length n'est pas relayé : Next 16 le retire de toute réponse de route
+  // (FORBIDDEN_HEADERS de next/dist/server/send-response.js) et répond en « chunked ».
   return new Response(archive.body, {
     headers: {
       "Content-Type": "application/zip",

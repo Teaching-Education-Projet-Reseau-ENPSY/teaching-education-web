@@ -9,13 +9,23 @@ type T = Dictionnaire["campus"];
 
 const ICONES: Record<TypeRessource, React.ElementType> = { FICHE_DE_COURS: FileText, TD: NotebookPen, QUIZ: ListChecks };
 
+/**
+ * Les listes du campus sont lues par pages de TAILLE_LISTE : au-delà, on dit combien d'éléments
+ * ne sont pas affichés plutôt que de les taire.
+ */
+export function AvisListePartielle({ affiches, total, t }: { affiches: number; total?: number; t: T }) {
+  if (total === undefined || total <= affiches) return null;
+  return <p role="note" className="text-sm text-ink-2">{t.listePartielle(affiches, total)}</p>;
+}
+
 /** Classes actives en cartes cliquables, puis les classes archivées (consultation seule). */
 /** `base` : espace de destination des liens (étudiant /campus/classes, formateur /campus/formateur/classes). */
-export function ListeClasses({ classes, t, base = "/campus/classes" }: { classes: readonly Classe[]; t: T; base?: string }) {
+export function ListeClasses({ classes, t, base = "/campus/classes", total }: { classes: readonly Classe[]; t: T; base?: string; total?: number }) {
   const actives = classes.filter(c => !c.archivee);
   const archivees = classes.filter(c => c.archivee);
   return (
     <>
+      <AvisListePartielle affiches={classes.length} total={total} t={t} />
       <ul className="grid gap-4 md:grid-cols-2">
         {actives.map(c => (
           <li key={c.id} className="relative rounded-[var(--radius-sheet)] border border-line bg-surface p-5 hover:border-indigo">
@@ -50,18 +60,22 @@ export function ListeClasses({ classes, t, base = "/campus/classes" }: { classes
  * aux membres de la classe (façade fichiers de M9, ouvrirApresControle par M4) : le bouton est
  * remplacé par une mention en attendant.
  */
-export function ListeRessources({ ressources, t, formatDate, formateur = false, actions }: {
+export function ListeRessources({ ressources, t, formatDate, formateur = false, actions, total }: {
   ressources: readonly Ressource[]; t: T; formatDate: (iso: string) => string;
+  /** Nombre total côté API (pagination) : avis si toutes ne sont pas affichées. */
+  total?: number;
   /** Vue du formateur : état de chaque ressource (brouillon, publiée) et date de création. */
   formateur?: boolean;
   actions?: (r: Ressource) => React.ReactNode;
 }) {
   const triees = [...ressources].sort((a, b) => (b.creeLe ?? "").localeCompare(a.creeLe ?? ""));
   return (
+    <>
+    <AvisListePartielle affiches={ressources.length} total={total} t={t} />
     <ul className="space-y-3">
       {triees.map(r => {
         const Icone = ICONES[r.type];
-        const details = [t.types[r.type], r.version > 1 ? t.classe.version(r.version) : null, r.creeLe ? (formateur ? t.formateur.creeeLe : t.classe.publieeLe)(formatDate(r.creeLe)) : null].filter(Boolean).join(", ");
+        const details = [t.types[r.type], r.version > 1 ? t.classe.version(r.version) : null, r.creeLe ? (formateur ? t.formateur.creeeLe : t.classe.ajouteeLe)(formatDate(r.creeLe)) : null].filter(Boolean).join(", ");
         return (
           <li key={r.id}>
             <Panneau as="article" aria-label={r.titre} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:p-5">
@@ -81,5 +95,6 @@ export function ListeRessources({ ressources, t, formatDate, formateur = false, 
         );
       })}
     </ul>
+    </>
   );
 }

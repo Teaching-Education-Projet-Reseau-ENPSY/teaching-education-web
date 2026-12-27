@@ -63,7 +63,11 @@ export function adresseSortie(chemin: string, env: Record<string, string | undef
   }
 }
 
-export type Attente = PendingLogin & { suite: string | null };
+/**
+ * Connexion en attente. `institution` : campus choisi avant un passage par YowAuth pour le second
+ * facteur ; il est repris au retour (s'il est toujours un campus du compte) au lieu de redemander.
+ */
+export type Attente = PendingLogin & { suite: string | null; institution?: string | null };
 
 export function ecrireAttente(attente: Attente): string {
   return JSON.stringify(attente);
@@ -75,9 +79,11 @@ export function lireAttente(valeur: string | undefined): Attente | null {
   try {
     const v: unknown = JSON.parse(valeur);
     if (typeof v !== "object" || v === null) return null;
-    const { state, verifier, suite } = v as Record<string, unknown>;
+    const { state, verifier, suite, institution } = v as Record<string, unknown>;
     if (typeof state !== "string" || !state || typeof verifier !== "string" || !verifier) return null;
-    return { state, verifier, suite: suiteSure(suite) };
+    const attente: Attente = { state, verifier, suite: suiteSure(suite) };
+    if (typeof institution === "string" && /^[\w-]{1,64}$/.test(institution)) attente.institution = institution;
+    return attente;
   } catch {
     return null;
   }

@@ -1,5 +1,23 @@
 import { z } from "zod";
+import { unstable_rethrow } from "next/navigation";
 import { appelApi } from "@/api/serveur";
+
+/** Taille des pages lues pour les listes du campus (contrat : page, taille, total). */
+export const TAILLE_LISTE = 100;
+
+/**
+ * Liste facultative : null si l'API ne répond pas, pour afficher un état vide au lieu de la page
+ * d'erreur. Les redirections (session fermée, compte supprimé) passent.
+ */
+export async function ouNull<T>(lecture: Promise<T>): Promise<T | null> {
+  try {
+    return await lecture;
+  } catch (e) {
+    unstable_rethrow(e);
+    console.warn("Liste du campus indisponible :", e instanceof Error ? e.message : e);
+    return null;
+  }
+}
 
 /**
  * Client du contrat docs/contrats/campus.yaml (module campus de teaching-education-api, M4),
@@ -44,9 +62,9 @@ export const Ressource = z.object({
 });
 export type Ressource = z.infer<typeof Ressource>;
 
-/** Classes la plus récente d'abord ; 100 suffisent largement à un étudiant (pas de pagination à l'écran). */
+/** Classes, la plus récente d'abord : une page de TAILLE_LISTE, avec avis si le total la dépasse. */
 export function mesClasses() {
-  return appelApi("/api/campus/classes?page=0&taille=100", { schema: page(Classe), institution: true });
+  return appelApi(`/api/campus/classes?page=0&taille=${TAILLE_LISTE}`, { schema: page(Classe), institution: true });
 }
 
 export function classe(classeId: string) {
@@ -54,7 +72,7 @@ export function classe(classeId: string) {
 }
 
 export function ressourcesDe(classeId: string) {
-  return appelApi(`/api/campus/classes/${encodeURIComponent(classeId)}/ressources?page=0&taille=100`, { schema: page(Ressource), institution: true });
+  return appelApi(`/api/campus/classes/${encodeURIComponent(classeId)}/ressources?page=0&taille=${TAILLE_LISTE}`, { schema: page(Ressource), institution: true });
 }
 
 // ------------------------------------------------------------------ formateur affecté à la classe
@@ -112,7 +130,7 @@ export type NouvelleClasse = { nom: string; anneeAcademique: string; programmeId
 export type NouveauMembre = { utilisateurId: string; role: z.infer<typeof RoleClasse> };
 
 export function programmes() {
-  return appelApi("/api/campus/programmes?page=0&taille=100", { schema: page(Programme), institution: true });
+  return appelApi(`/api/campus/programmes?page=0&taille=${TAILLE_LISTE}`, { schema: page(Programme), institution: true });
 }
 
 export function creerClasse(classe: NouvelleClasse) {
@@ -213,7 +231,7 @@ export function ajouterMatiere(ueId: string, corps: { intitule: string; coeffici
 }
 
 export function inscriptionsDe(programmeId: string) {
-  return appelApi(`/api/campus/inscriptions/programmes/${encodeURIComponent(programmeId)}?page=0&taille=100`, { schema: page(Inscription), institution: true });
+  return appelApi(`/api/campus/inscriptions/programmes/${encodeURIComponent(programmeId)}?page=0&taille=${TAILLE_LISTE}`, { schema: page(Inscription), institution: true });
 }
 
 export function inscrire(corps: { etudiantId: string; programmeId: string }) {

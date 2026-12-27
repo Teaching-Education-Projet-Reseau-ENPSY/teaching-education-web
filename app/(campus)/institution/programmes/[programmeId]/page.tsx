@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, unstable_rethrow } from "next/navigation";
 import { Layers, ShieldX, UserPlus } from "lucide-react";
 import { ErreurAppelApi } from "@/api/erreurs";
+import { AvisListePartielle } from "@/features/campus/composants";
 import { EnTetePage, EtatVide, Panneau } from "@/components/commun/elements";
 import { Pastille } from "@/components/commun/statut";
 import {
@@ -34,21 +35,21 @@ export default async function PageProgramme({ params }: { params: Promise<{ prog
     return <EtatVide icone={ShieldX} titre={t.campus.administrateur.refus.nonAdministrateur} titrePage />;
   }
 
-  let donnees: { programme: Programme; ues: (Ue & { matieres: Matiere[] })[]; inscriptions: Inscription[] };
+  let donnees: { programme: Programme; ues: (Ue & { matieres: Matiere[] })[]; inscriptions: Inscription[]; totalInscriptions: number };
   try {
     const [info, ues] = await Promise.all([lireProgramme(programmeId), uesDe(programmeId)]);
     const [avecMatieres, inscriptions] = await Promise.all([
       Promise.all(ues.map(async ue => ({ ...ue, matieres: await matieresDe(ue.id) }))),
-      info.etat === "PUBLIE" ? inscriptionsDe(programmeId).then(r => r.elements) : Promise.resolve([])
+      info.etat === "PUBLIE" ? inscriptionsDe(programmeId) : Promise.resolve({ elements: [] as Inscription[], total: 0 })
     ]);
-    donnees = { programme: info, ues: avecMatieres, inscriptions };
+    donnees = { programme: info, ues: avecMatieres, inscriptions: inscriptions.elements, totalInscriptions: inscriptions.total };
   } catch (e) {
     unstable_rethrow(e);
     if (e instanceof ErreurAppelApi && (e.status === 404 || e.status === 400)) notFound();
     throw e;
   }
 
-  const { programme, ues, inscriptions } = donnees;
+  const { programme, ues, inscriptions, totalInscriptions } = donnees;
   const brouillon = programme.etat === "BROUILLON";
   const publie = programme.etat === "PUBLIE";
   const formatDate = dateSelon(await langueCourante());
@@ -113,6 +114,8 @@ export default async function PageProgramme({ params }: { params: Promise<{ prog
           {inscriptions.length === 0
             ? <EtatVide icone={UserPlus} titre={p.aucuneInscription}>{p.aucuneInscriptionDetail}</EtatVide>
             : (
+              <>
+              <AvisListePartielle affiches={inscriptions.length} total={totalInscriptions} t={t.campus} />
               <ul className="divide-y divide-line rounded-[var(--radius-sheet)] border border-line bg-surface">
                 {[...inscriptions].sort((a, b) => a.etudiantId.localeCompare(b.etudiantId)).map(i => (
                   <li key={i.id} aria-label={i.etudiantId} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center">
@@ -127,6 +130,7 @@ export default async function PageProgramme({ params }: { params: Promise<{ prog
                   </li>
                 ))}
               </ul>
+              </>
             )}
         </section>
       )}

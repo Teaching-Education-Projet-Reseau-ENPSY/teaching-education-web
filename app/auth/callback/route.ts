@@ -27,10 +27,11 @@ export async function GET(requete: NextRequest) {
     const suite = attente?.suite ? `&suite=${encodeURIComponent(attente.suite)}` : "";
     return sansAttente(redirectionLocale(`/connexion?erreur=${erreurSso(e)}${suite}`));
   }
-  return sansAttente(await ouvrirSession(tokens, attente?.suite ?? null));
+  return sansAttente(await ouvrirSession(tokens, attente?.suite ?? null, attente?.institution ?? null));
 }
 
-function sansAttente<R extends { cookies: { delete(nom: string): unknown } }>(reponse: R): R {
-  reponse.cookies.delete(COOKIE_SSO);
+/** Efface la connexion en attente, sauf si la réponse en ouvre une nouvelle (départ pour le second facteur). */
+function sansAttente<R extends { cookies: { get(nom: string): unknown; delete(nom: string): unknown } }>(reponse: R): R {
+  if (!reponse.cookies.get(COOKIE_SSO)) reponse.cookies.delete(COOKIE_SSO);
   return reponse;
 }

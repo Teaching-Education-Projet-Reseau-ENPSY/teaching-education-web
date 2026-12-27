@@ -72,7 +72,9 @@ const COMPTES_PORTAIL = [
   { libelle: "formateur@exemple.cm", sub: "u-formateur", email: "formateur@exemple.cm", organisation: "org-isl" },
   { libelle: "multi@exemple.cm", sub: "u-multi", email: "multi@exemple.cm", organisation: "org-isl" },
   { libelle: "homonyme@exemple.cm (ISL)", sub: "u-hom-isl", email: "homonyme@exemple.cm", organisation: "org-isl" },
-  { libelle: "homonyme@exemple.cm (ENSP)", sub: "u-hom-ensp", email: "homonyme@exemple.cm", organisation: "org-ensp" }
+  { libelle: "homonyme@exemple.cm (ENSP)", sub: "u-hom-ensp", email: "homonyme@exemple.cm", organisation: "org-ensp" },
+  // Un seul campus (ENSP), mais YowAuth ouvre la session dans une autre organisation (ISL).
+  { libelle: "etudiant-ensp@exemple.cm", sub: "u-etu-ensp", email: "etudiant-ensp@exemple.cm", organisation: "org-isl" }
 ];
 const EMAILS = Object.fromEntries(COMPTES_PORTAIL.map(c => [c.sub, c.email]));
 
@@ -131,6 +133,7 @@ const ORGANISATIONS = {
   [INSTITUTION_2]: { organizationId: "org-ensp", code: "ENSP", nom: "École Nationale Supérieure Polytechnique" }
 };
 const contextesTest = { mfa: [], nonEligibles: [] };
+let pannes = [];
 
 /** GET /api/auth/me/contexts et POST /api/auth/switch-context (SDK YowAuth : listWorkContexts, switchWorkContext). */
 function routeContextes(req, res, chemin, corps) {
@@ -159,7 +162,7 @@ function routeContextes(req, res, chemin, corps) {
     if (contextesTest.mfa.includes(corps.organizationId)) return ok(res, { nextStep: "CONFIRM_MFA", mfaToken: "mfa-test" });
     orgCourante.set(sub, corps.organizationId);
     return ok(res, { nextStep: "DONE", selectedTenantId: "t", selectedOrganizationId: corps.organizationId, selectedAgencyId: corps.agencyId,
-      session: { accessToken: jeton(sub, 3600), expiresInSeconds: 3600, refreshToken: `rt-${sub}`, refreshExpiresInSeconds: 86400 } });
+      session: { accessToken: jeton(sub, 3600), expiresInSeconds: 3600, refreshToken: `rt-${sub}~${corps.organizationId}`, refreshExpiresInSeconds: 86400 } });
   }
   return ko(res, 404, "Inconnu");
 }
@@ -176,8 +179,10 @@ http.createServer(async (req, res) => {
   // Fige (figee: true) ou change l'état de la dernière demande d'export d'un compte.
   if (chemin === "/_test/export") { const e = exportsDe(corps.sub)[0]; if (e) Object.assign(e, corps.modif); return json(res, 200, {}); }
   // Contexte Kernel : second facteur exigé (mfa) ou organisation non abonnée (nonEligibles).
+  // Panne simulée de l'API : toute lecture (GET) dont le chemin commence par un de ces préfixes répond 503.
+  if (chemin === "/_test/pannes") { pannes = corps.prefixes ?? []; return json(res, 200, {}); }
   if (chemin === "/_test/contextes") { contextesTest.mfa = corps.mfa ?? []; contextesTest.nonEligibles = corps.nonEligibles ?? []; return json(res, 200, {}); }
-  if (chemin === "/_test/reinitialiser") { contextesTest.mfa = []; contextesTest.nonEligibles = []; orgCourante.clear(); exportsDonnees.clear(); journal.length = 0; violations.length = 0; dureeJeton = 3600; codes.clear(); comptesFermes.clear(); consentementsInitiaux(); ressourcesInitiales(); classesInitiales(); programmesInitiaux(); return json(res, 200, {}); }
+  if (chemin === "/_test/reinitialiser") { pannes = []; contextesTest.mfa = []; contextesTest.nonEligibles = []; orgCourante.clear(); exportsDonnees.clear(); journal.length = 0; violations.length = 0; dureeJeton = 3600; codes.clear(); comptesFermes.clear(); consentementsInitiaux(); ressourcesInitiales(); classesInitiales(); programmesInitiaux(); return json(res, 200, {}); }
 
   journal.push({ service: "kernel", chemin, cleApi: req.headers["x-api-key"] ?? null, tenant: req.headers["x-tenant-id"] ?? null });
   if (chemin === "/oauth2/token" && req.method === "POST") return echangerCode(req, res, brut);
@@ -193,10 +198,10 @@ http.createServer(async (req, res) => {
 
   switch (chemin) {
     case "/api/auth/refresh": {
-      const sub = String(corps.refreshToken).replace(/^rt-/, "");
+      const sub = String(corps.refreshToken).replace(/^rt-/, "").split("~")[0];
       return ok(res, { accessToken: jeton(sub, 3600), refreshToken: `rt-${sub}`, accessExpiresInSeconds: 3600, refreshExpiresInSeconds: 86400 });
     }
-    case "/api/auth/logout": return ok(res, null);
+    case "/api/auth/logout": journal.push({ service: "kernel", chemin: "logout", parametres: { refreshToken: String(corps.refreshToken) } }); return ok(res, null);
     case "/api/users/me": {
       const sub = sujetDuJeton(req);
       if (!sub) return ko(res, 401, "Unauthorized");
@@ -406,7 +411,8 @@ const ROLES_INSTITUTIONS = {
   "u-formateur": [{ institutionId: INSTITUTION_1, roles: ["FORMATEUR"] }],
   "u-multi": [{ institutionId: INSTITUTION_1, roles: ["FORMATEUR"] }, { institutionId: INSTITUTION_2, roles: ["ADMINISTRATEUR"] }],
   "u-hom-isl": [{ institutionId: INSTITUTION_1, roles: ["ETUDIANT"] }],
-  "u-hom-ensp": [{ institutionId: INSTITUTION_2, roles: ["ADMINISTRATEUR"] }]
+  "u-hom-ensp": [{ institutionId: INSTITUTION_2, roles: ["ADMINISTRATEUR"] }],
+  "u-etu-ensp": [{ institutionId: INSTITUTION_2, roles: ["ETUDIANT"] }]
 };
 const rolesDans = (sub, institution) => (ROLES_INSTITUTIONS[sub] ?? []).find(i => i.institutionId === institution)?.roles ?? [];
 
@@ -573,8 +579,9 @@ http.createServer(async (req, res) => {
     if (auth) violations.push({ chemin: req.url, raison: "jeton envoyé au lien signé" });
     const e = [...exportsDonnees.values()].flat().find(x => x.id === archive[1]);
     if (!e || e.etat !== "PRET" || archive[3] !== `sig-${e.id}`) return json(res, 404, { status: 404, code: "RESSOURCE_INTROUVABLE", message: "Lien invalide." });
-    res.writeHead(200, { "content-type": "application/zip", "content-disposition": 'attachment; filename="mes-donnees-teaching-education.zip"' });
-    return void res.end(Buffer.from("PK\u0003\u0004 archive de test " + e.id));
+    const contenu = Buffer.from("PK\u0003\u0004 archive de test " + e.id);
+    res.writeHead(200, { "content-type": "application/zip", "content-length": String(contenu.length), "content-disposition": 'attachment; filename="mes-donnees-teaching-education.zip"' });
+    return void res.end(contenu);
   }
   if (req.url.startsWith("/api/public/")) {
     const erreurPublique = (status, code, message) => json(res, status, { success: false, status, error: code, code, message, timestamp: new Date().toISOString() });
@@ -586,6 +593,7 @@ http.createServer(async (req, res) => {
   const erreurApi = (status, code, message) => json(res, status, { success: false, status, error: code, code, message, timestamp: new Date().toISOString() });
   // Comme CompteSupprimeFilter (module comptes) et SuspensionFilter (M9) : toute route refusée.
   if (comptesFermes.has(sub)) return erreurApi(403, comptesFermes.get(sub), "Compte fermé.");
+  if (req.method === "GET" && pannes.some(p => req.url.startsWith(p))) return erreurApi(503, "SERVICE_INDISPONIBLE", "Service indisponible.");
   if (req.url.startsWith("/api/comptes/")) {
     if (!COMPTES_PUBLICS.has(sub)) return erreurApi(403, "COMPTE_CAMPUS", "Réservé aux comptes publics.");
     if (req.url === "/api/comptes/moi" && req.method === "GET") {

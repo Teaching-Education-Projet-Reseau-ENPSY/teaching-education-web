@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BookOpen, ShieldX } from "lucide-react";
+import { BookOpen, CloudOff, ShieldX } from "lucide-react";
 import { EnTetePage, EtatVide, Panneau } from "@/components/commun/elements";
 import { Pastille } from "@/components/commun/statut";
-import { programmes } from "@/features/campus/api-campus";
+import { ouNull, programmes } from "@/features/campus/api-campus";
+import { AvisListePartielle } from "@/features/campus/composants";
 import { FormulaireProgramme } from "@/features/campus/programmes";
 import { traductions } from "@/i18n/serveur";
 import { rolesCourants } from "@/session/serveur";
@@ -19,14 +20,20 @@ export default async function Programmes() {
   if (!(await rolesCourants()).includes("ADMINISTRATEUR")) {
     return <EtatVide icone={ShieldX} titre={t.campus.administrateur.refus.nonAdministrateur} titrePage />;
   }
-  const liste = (await programmes()).elements;
+  // API indisponible : état vide qui le dit, plutôt que la page d'erreur.
+  const lecture = await ouNull(programmes());
+  const liste = lecture?.elements ?? [];
   return (
     <div className="space-y-8">
       <EnTetePage titre={p.titre} description={p.description} />
       <Panneau className="p-5"><FormulaireProgramme /></Panneau>
-      {liste.length === 0
+      {!lecture
+        ? <EtatVide icone={CloudOff} titre={t.campus.listeIndisponible}>{t.campus.listeIndisponibleDetail}</EtatVide>
+        : liste.length === 0
         ? <EtatVide icone={BookOpen} titre={p.aucun}>{p.aucunDetail}</EtatVide>
         : (
+          <>
+          <AvisListePartielle affiches={liste.length} total={lecture.total} t={t.campus} />
           <ul className="grid gap-4 md:grid-cols-2">
             {liste.map(x => (
               <li key={x.id} className="relative rounded-[var(--radius-sheet)] border border-line bg-surface p-5 hover:border-indigo">
@@ -38,6 +45,7 @@ export default async function Programmes() {
               </li>
             ))}
           </ul>
+          </>
         )}
     </div>
   );

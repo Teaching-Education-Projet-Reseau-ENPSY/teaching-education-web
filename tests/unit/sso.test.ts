@@ -57,6 +57,8 @@ describe("connexion en attente (cookie te_sso)", () => {
   });
   it("une page de retour externe glissée dans le cookie est écartée", () => {
     expect(lireAttente(JSON.stringify({ state: "s", verifier: "v", suite: "//pirate.cm" }))).toEqual({ state: "s", verifier: "v", suite: null });
+    expect(lireAttente(ecrireAttente({ state: "s", verifier: "v", suite: null, institution: "22222222-bbbb-4bbb-8bbb-000000000002" }))?.institution).toBe("22222222-bbbb-4bbb-8bbb-000000000002");
+    expect(lireAttente(JSON.stringify({ state: "s", verifier: "v", institution: "../x" }))).toEqual({ state: "s", verifier: "v", suite: null });
   });
   it.each([undefined, "", "pas du json", "null", JSON.stringify({ state: "s" }), JSON.stringify({ state: "", verifier: "v" })])(
     "cookie absent ou abîmé %j : aucune connexion en attente", (v) => expect(lireAttente(v)).toBeNull());

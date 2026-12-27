@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { avecFauxServices, journal, message, seConnecter } from "./outils";
+import { avecFauxServices, journal, message, pannes, seConnecter } from "./outils";
 
 /**
  * Administrateur de l'institution (contrat campus.yaml, ClasseVirtuelleService) : il crée les
@@ -117,4 +117,15 @@ test("autre institution : introuvable ; sans le rôle d'administrateur : refus",
   await expect(page.getByRole("button", { name: "Ajouter", exact: true })).toHaveCount(0);
   await page.goto("/institution/classes");
   await expect(page.getByRole("button", { name: "Créer la classe" })).toHaveCount(0);
+});
+
+test("API du campus indisponible : les listes disent qu'elles n'ont pas pu être chargées, sans page d'erreur", async ({ page }) => {
+  await administrateur(page);
+  await pannes(["/api/campus/classes", "/api/campus/programmes"]);
+  await page.goto("/institution/classes");
+  await expect(page.getByText("La liste n'a pas pu être chargée")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.goto("/institution/programmes");
+  await expect(page.getByText("La liste n'a pas pu être chargée")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Créer/ }).first()).toBeVisible();
 });

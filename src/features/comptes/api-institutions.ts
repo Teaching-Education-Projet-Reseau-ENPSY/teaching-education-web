@@ -13,6 +13,7 @@ export const InstitutionVue = z.object({
 });
 export type InstitutionVue = z.infer<typeof InstitutionVue>;
 
-export function institution(institutionId: string) {
-  return appelApi(`/api/institutions/${encodeURIComponent(institutionId)}`, { schema: InstitutionVue });
+/** `jeton` : au retour de YowAuth, la session n'est pas encore dans les cookies. */
+export function institution(institutionId: string, jeton?: string) {
+  return appelApi(`/api/institutions/${encodeURIComponent(institutionId)}`, { schema: InstitutionVue, jeton });
 }

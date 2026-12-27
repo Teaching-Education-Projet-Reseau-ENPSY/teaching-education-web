@@ -20,14 +20,38 @@ export function FormulaireExport() {
 }
 
 /**
- * Tant qu'une archive est en préparation, le profil se recharge toutes les quelques secondes pour
- * afficher le lien dès qu'elle est prête (la production prend quelques instants).
+ * Tant qu'une archive est en préparation, le profil se recharge pour afficher le lien dès qu'elle
+ * est prête. Rafraîchissement limité : intervalle qui s'allonge (×1,5, jusqu'à 30 s), en pause
+ * quand l'onglet est caché, et arrêt au bout de 10 minutes (un rechargement de la page relance).
  */
-export function ActualisationExport({ intervalleMs = 3000 }: { intervalleMs?: number }) {
+export function ActualisationExport({ intervalleMs = 3000, maximumMs = 30_000, dureeMaxMs = 10 * 60_000 }: { intervalleMs?: number; maximumMs?: number; dureeMaxMs?: number }) {
   const router = useRouter()
   useEffect(() => {
-    const minuteur = window.setInterval(() => router.refresh(), intervalleMs)
-    return () => window.clearInterval(minuteur)
-  }, [router, intervalleMs])
+    const debut = Date.now()
+    let delai = intervalleMs
+    let minuteur: number | undefined
+    const planifier = () => {
+      if (Date.now() - debut >= dureeMaxMs) return
+      minuteur = window.setTimeout(() => {
+        if (document.visibilityState === "visible") router.refresh()
+        delai = Math.min(delai * 1.5, maximumMs)
+        planifier()
+      }, delai)
+    }
+    // Retour sur l'onglet : actualisation immédiate, puis reprise au rythme de départ.
+    const auRetour = () => {
+      if (document.visibilityState !== "visible" || Date.now() - debut >= dureeMaxMs) return
+      window.clearTimeout(minuteur)
+      router.refresh()
+      delai = intervalleMs
+      planifier()
+    }
+    planifier()
+    document.addEventListener("visibilitychange", auRetour)
+    return () => {
+      window.clearTimeout(minuteur)
+      document.removeEventListener("visibilitychange", auRetour)
+    }
+  }, [router, intervalleMs, maximumMs, dureeMaxMs])
   return null
 }

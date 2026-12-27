@@ -48,9 +48,13 @@ const avecSuite =(chemin: string, suite: string | null) => (suite ? `${chemin}?s
 export function destinationApresConnexion(
   institutions: readonly { institutionId: string; roles: readonly RoleCampus[] }[] | null,
   consentementRequis: boolean,
-  suite: string | null
+  suite: string | null,
+  institutionVoulue: string | null = null
 ): { chemin: string; institutionId?: string } {
   const campus = (institutions ?? []).filter(i => i.roles.length > 0);
+  // Campus déjà choisi avant un passage par YowAuth (second facteur) : pas de nouveau choix.
+  const voulu = campus.find(i => i.institutionId === institutionVoulue);
+  if (voulu) return { chemin: suite ?? accueilCampus(voulu.roles), institutionId: voulu.institutionId };
   if (campus.length > 1) return { chemin: avecSuite("/choix-campus", suite) };
   if (campus.length === 1) return { chemin: suite ?? accueilCampus(campus[0].roles), institutionId: campus[0].institutionId };
   if (consentementRequis) return { chemin: avecSuite("/consentement", suite) };
