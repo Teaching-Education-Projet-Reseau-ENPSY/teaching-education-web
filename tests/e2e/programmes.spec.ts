@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { avecFauxServices, message, seConnecter } from "./outils";
+import { avecFauxServices, journal, message, seConnecter } from "./outils";
 
 /**
  * Programmes de l'institution (ProgrammeService, InscriptionService) : construits en brouillon,
@@ -140,4 +140,43 @@ test("autre institution : introuvable ; sans le rôle d'administrateur : refus",
   await page.goto("/institution/programmes");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Seul un administrateur de l'institution peut faire cette opération.");
   await expect(page.getByRole("button", { name: "Créer le programme" })).toHaveCount(0);
+});
+
+test("nouvelle version d'un programme publié : copie en brouillon de ses UE et matières", async ({ page }) => {
+  await administrateur(page);
+  await page.goto("/institution/programmes/33333333-cccc-4ccc-8ccc-000000000001");
+  const formulaire = page.getByRole("form", { name: "Préparer la version 2" });
+  await expect(formulaire.getByLabel("Intitulé")).toHaveValue("Licence Réseaux");
+  await formulaire.getByLabel("Année").fill("2027-2028");
+  await formulaire.getByRole("button", { name: "Créer la nouvelle version" }).click();
+
+  await expect(page).toHaveURL(/\/institution\/programmes\/44444444-/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Licence Réseaux");
+  await expect(page.getByText("Année 2027-2028, version 2")).toBeVisible();
+  await expect(page.getByText("Brouillon", { exact: true })).toBeVisible();
+  const ue = page.getByRole("article", { name: "RES101 Fondamentaux des réseaux" });
+  await expect(ue).toContainText("Adressage IP");
+  await expect(ue.getByRole("button", { name: "Ajouter la matière" })).toBeVisible();
+
+  // Seule l'année changée est envoyée ; l'intitulé identique est repris par l'API.
+  const appel = (await journal()).journal.find(e => e.service === "api" && e.chemin.endsWith("/nouvelle-version"));
+  expect(appel?.corps).toEqual({ annee: "2027-2028" });
+
+  await page.goto("/institution/programmes");
+  await expect(page.getByRole("listitem").filter({ hasText: "version 2" })).toContainText("Brouillon");
+  await expect(page.getByRole("listitem").filter({ hasText: "Année 2026-2027, version 1" }).filter({ hasText: "Licence Réseaux" })).toContainText("Publié");
+});
+
+test("nouvelle version : refusée si elle existe déjà, absente d'un brouillon", async ({ page }) => {
+  await administrateur(page);
+  await page.goto("/institution/programmes/33333333-cccc-4ccc-8ccc-000000000001");
+  await page.getByRole("button", { name: "Créer la nouvelle version" }).click();
+  await expect(page).toHaveURL(/\/institution\/programmes\/44444444-/);
+
+  await page.goto("/institution/programmes/33333333-cccc-4ccc-8ccc-000000000001");
+  await page.getByRole("button", { name: "Créer la nouvelle version" }).click();
+  await expect(message(page)).toHaveText("Cette version du programme existe déjà : ouvrez-la depuis la liste des programmes.");
+
+  await page.goto("/institution/programmes/33333333-cccc-4ccc-8ccc-000000000002");
+  await expect(page.getByRole("button", { name: "Créer la nouvelle version" })).toHaveCount(0);
 });

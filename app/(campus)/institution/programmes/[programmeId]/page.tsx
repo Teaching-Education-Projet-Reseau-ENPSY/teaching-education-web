@@ -9,7 +9,7 @@ import {
   inscriptionsDe, matieresDe, programme as lireProgramme, uesDe,
   type Inscription, type Matiere, type Programme, type Ue
 } from "@/features/campus/api-campus";
-import { ActionsInscription, BoutonPublierProgramme, FormulaireInscription, FormulaireMatiere, FormulaireUe } from "@/features/campus/programmes";
+import { ActionsInscription, BoutonPublierProgramme, FormulaireInscription, FormulaireMatiere, FormulaireNouvelleVersion, FormulaireUe } from "@/features/campus/programmes";
 import { langueCourante, traductions } from "@/i18n/serveur";
 import { dateSelon } from "@/lib/format";
 import { rolesCourants } from "@/session/serveur";
@@ -22,7 +22,8 @@ const TONS_INSCRIPTION = { ACTIVE: "kola", SUSPENDUE: "ochre", ANNULEE: "hibiscu
 /**
  * Un programme vu par l'administrateur (ProgrammeService, InscriptionService). En brouillon :
  * ajout des UE et des matières, puis publication (définitive). Publié : structure figée,
- * inscription des étudiants et changement d'état de leurs inscriptions. Programme inconnu ou
+ * inscription des étudiants, changement d'état de leurs inscriptions, et nouvelle version (copie en
+ * brouillon, pour faire évoluer le programme sans toucher aux inscriptions). Programme inconnu ou
  * d'une autre institution : 404 (RNF-06).
  */
 export default async function PageProgramme({ params }: { params: Promise<{ programmeId: string }> }) {
@@ -102,6 +103,8 @@ export default async function PageProgramme({ params }: { params: Promise<{ prog
           )}
         {brouillon && <Panneau className="p-5"><FormulaireUe programmeId={programme.id} /></Panneau>}
       </section>
+
+      {publie && <Panneau className="p-5"><FormulaireNouvelleVersion programme={programme} /></Panneau>}
 
       {publie && (
         <section aria-labelledby="titre-inscriptions" className="space-y-4">

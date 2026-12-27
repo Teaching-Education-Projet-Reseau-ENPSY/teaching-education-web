@@ -183,6 +183,15 @@ export function creerProgramme(corps: { intitule: string; annee: string }) {
   return appelApi("/api/campus/programmes", { methode: "POST", corps, schema: Programme, institution: true });
 }
 
+/**
+ * POST /api/campus/programmes/{id}/nouvelle-version (campus.yaml, NouvelleVersionRequete) :
+ * copie en brouillon d'un programme publié, avec ses UE et ses matières. Un champ absent reprend
+ * la valeur du programme d'origine.
+ */
+export function nouvelleVersionProgramme(programmeId: string, corps: { intitule?: string; annee?: string }) {
+  return appelApi(`${cheminProgramme(programmeId)}/nouvelle-version`, { methode: "POST", corps, schema: Programme, institution: true });
+}
+
 export function publierProgramme(programmeId: string) {
   return appelApi(`${cheminProgramme(programmeId)}/publication`, { methode: "PATCH", schema: Programme, institution: true });
 }

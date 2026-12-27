@@ -139,6 +139,9 @@ export const campus = {
       ETUDIANT_HORS_INSTITUTION: "Cet étudiant n'appartient pas à l'institution. Vérifiez l'identifiant.",
       ROLE_ETUDIANT_REQUIS: "Cet utilisateur n'a pas le rôle d'étudiant dans l'institution.",
       INSCRIPTION_EXISTANTE: "Cet étudiant est déjà inscrit à ce programme.",
+      ETUDIANT_DEJA_INSCRIT: "Cet étudiant est déjà inscrit à ce programme.",
+      VERSION_RESERVEE_AU_PUBLIE: "Seul un programme publié peut avoir une nouvelle version.",
+      VERSION_PROGRAMME_EXISTANTE: "Cette version du programme existe déjà : ouvrez-la depuis la liste des programmes.",
       TRANSITION_INSCRIPTION_INVALIDE: "Ce changement n'est plus possible : une inscription annulée est définitive.",
       INSCRIPTION_MODIFIEE: "L'inscription a été modifiée entre-temps. Rechargez la page.",
       nonAdministrateur: "Seul un administrateur de l'institution peut faire cette opération.",
@@ -176,6 +179,15 @@ export const campus = {
     aucuneMatiere: "Aucune matière dans cette UE.",
     coefficient: (c: string) => `coefficient ${c}`,
     formateur: (id: string) => `formateur ${id}`,
+    nouvelleVersion: {
+      titre: (n: number) => `Préparer la version ${n}`,
+      description: "Pour faire évoluer ce programme, créez une nouvelle version : elle reprend ses UE et ses matières, en brouillon, pour que vous les modifiiez avant de la publier. Ce programme et ses inscriptions restent en place.",
+      champIntitule: "Intitulé",
+      champAnnee: "Année",
+      bouton: "Créer la nouvelle version",
+      enCours: "Création…",
+      erreurs: { intitule: "L'intitulé fait 255 caractères au plus.", annee: "L'année fait 50 caractères au plus." }
+    },
     ajoutUe: {
       titre: "Ajouter une UE",
       champCode: "Code",

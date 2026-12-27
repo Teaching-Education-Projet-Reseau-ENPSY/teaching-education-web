@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compterMembres, lireNouveauMembre, lireNouveauProgramme, lireNouvelleClasse, lireNouvelleMatiere, lireNouvelleRessource, lireNouvelleUe, refusConnu, transitionsPermises } from "@/features/campus/regles";
+import { compterMembres, lireNouveauMembre, lireNouveauProgramme, lireNouvelleClasse, lireNouvelleMatiere, lireNouvelleRessource, lireNouvelleUe, lireNouvelleVersion, refusConnu, transitionsPermises } from "@/features/campus/regles";
 
 const formulaire = (champs: Record<string, string>) => {
   const f = new FormData();
@@ -93,3 +93,25 @@ describe("programmes : formulaires (ProgrammeController)", () => {
     expect(transitionsPermises("ANNULEE")).toEqual([]);
   });
 });
+
+describe("lireNouvelleVersion (campus.yaml, NouvelleVersionRequete)", () => {
+  const origine = { intitule: "Licence Réseaux", annee: "2026-2027" };
+  it("n'envoie que ce qui change", () => {
+    expect(lireNouvelleVersion(formulaire({ intitule: " Licence Réseaux ", annee: "2027-2028" }), origine)).toEqual({ corps: { annee: "2027-2028" } });
+    expect(lireNouvelleVersion(formulaire({ intitule: "", annee: "" }), origine)).toEqual({ corps: {} });
+    expect(lireNouvelleVersion(formulaire({ intitule: "Licence Réseaux et Télécoms", annee: "2026-2027" }), origine))
+      .toEqual({ corps: { intitule: "Licence Réseaux et Télécoms" } });
+  });
+  it("refuse les champs trop longs", () => {
+    expect(lireNouvelleVersion(formulaire({ intitule: "x".repeat(256), annee: "y".repeat(51) }), origine)).toEqual({ erreurs: ["intitule", "annee"] });
+  });
+});
+
+describe("refus d'une inscription en double", () => {
+  it("INSCRIPTION_EXISTANTE et ETUDIANT_DEJA_INSCRIT sont tous deux connus", () => {
+    expect(refusConnu("INSCRIPTION_EXISTANTE")).toBe("INSCRIPTION_EXISTANTE");
+    expect(refusConnu("ETUDIANT_DEJA_INSCRIT")).toBe("ETUDIANT_DEJA_INSCRIT");
+    expect(refusConnu("VERSION_PROGRAMME_EXISTANTE")).toBe("VERSION_PROGRAMME_EXISTANTE");
+  });
+});
+

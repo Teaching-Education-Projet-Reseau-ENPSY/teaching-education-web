@@ -4,10 +4,10 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useTraduction } from "@/i18n/client"
 import {
-  changerEtat, creer, inscrireEtudiant, nouvelleMatiere, nouvelleUe, publier,
+  changerEtat, creer, inscrireEtudiant, nouvelleMatiere, nouvelleUe, nouvelleVersion, publier,
   type EtatInscrire, type EtatMatiere, type EtatProgramme, type EtatSimpleProgramme, type EtatUe
 } from "./actions-programmes"
-import type { Inscription, Ue } from "./api-campus"
+import type { Inscription, Programme, Ue } from "./api-campus"
 import { AvecConfirmation, useSaisie } from "./formulaires"
 import { transitionsPermises, type EtatInscriptionCible } from "./regles"
 
@@ -46,6 +46,36 @@ export function FormulaireProgramme() {
       </div>
       <Retours erreurs={etat?.erreurs?.map(e => c.erreurs[e])} refus={etat?.refus && t.campus.administrateur.refus[etat.refus]} />
       <Button type="submit" disabled={enCours} className="h-11">{enCours ? c.enCours : c.bouton}</Button>
+    </form>
+  )
+}
+
+/**
+ * « Nouvelle version » d'un programme publié (NouvelleVersionRequete). Intitulé et année sont
+ * proposés tels quels : on les change seulement si besoin. Réussite : la version s'ouvre en brouillon.
+ */
+export function FormulaireNouvelleVersion({ programme }: { programme: Programme }) {
+  const { t } = useTraduction()
+  const v = t.campus.programmes.nouvelleVersion
+  const [etat, action, enCours] = useActionState<EtatProgramme, FormData>(nouvelleVersion.bind(null, programme.id), undefined)
+  const [saisie, retenir] = useSaisie(["intitule", "annee"] as const)
+  const invalide = (n: "intitule" | "annee") => etat?.erreurs?.includes(n) ? true : undefined
+  return (
+    <form action={f => { retenir(f); action(f) }} className="space-y-4" noValidate aria-labelledby="titre-nouvelle-version">
+      <h2 id="titre-nouvelle-version" className="font-heading text-lg font-semibold">{v.titre(programme.version + 1)}</h2>
+      <p className="text-sm text-ink-2">{v.description}</p>
+      <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
+        <label className="block space-y-1 text-sm font-semibold">
+          {v.champIntitule}
+          <Input name="intitule" maxLength={255} className="h-11" defaultValue={saisie.intitule || programme.intitule} aria-invalid={invalide("intitule")} />
+        </label>
+        <label className="block space-y-1 text-sm font-semibold">
+          {v.champAnnee}
+          <Input name="annee" maxLength={50} className="h-11" defaultValue={saisie.annee || programme.annee} aria-invalid={invalide("annee")} />
+        </label>
+      </div>
+      <Retours erreurs={etat?.erreurs?.map(e => v.erreurs[e])} refus={etat?.refus && t.campus.administrateur.refus[etat.refus]} />
+      <Button type="submit" variant="outline" disabled={enCours} className="h-11">{enCours ? v.enCours : v.bouton}</Button>
     </form>
   )
 }

@@ -1,9 +1,9 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ajouterMatiere, ajouterUe, changerEtatInscription, creerProgramme, inscrire, publierProgramme } from "./api-campus";
+import { ajouterMatiere, ajouterUe, changerEtatInscription, creerProgramme, inscrire, nouvelleVersionProgramme, programme, publierProgramme } from "./api-campus";
 import { refusDe, type Refus } from "./refus";
-import { lireNouveauProgramme, lireNouvelleMatiere, lireNouvelleUe, type ErreurMatiere, type ErreurProgramme, type ErreurUe, type EtatInscriptionCible } from "./regles";
+import { lireNouveauProgramme, lireNouvelleMatiere, lireNouvelleUe, lireNouvelleVersion, type ErreurMatiere, type ErreurProgramme, type ErreurUe, type EtatInscriptionCible } from "./regles";
 
 /**
  * Actions de l'administrateur sur les programmes (ProgrammeService, InscriptionService). Rien
@@ -42,6 +42,23 @@ export async function publier(programmeId: string): Promise<EtatSimpleProgramme>
   revalidatePath(PAGE_LISTE);
   revalidatePath(pageProgramme(programmeId));
   return undefined;
+}
+
+/**
+ * Nouvelle version d'un programme publié : la copie est créée en brouillon, avec ses UE et ses
+ * matières, et s'ouvre aussitôt. Le programme d'origine et ses inscriptions ne changent pas.
+ */
+export async function nouvelleVersion(programmeId: string, _etat: EtatProgramme, f: FormData): Promise<EtatProgramme> {
+  let id: string;
+  try {
+    const lu = lireNouvelleVersion(f, await programme(programmeId));
+    if ("erreurs" in lu) return { erreurs: lu.erreurs };
+    id = (await nouvelleVersionProgramme(programmeId, lu.corps)).id;
+  } catch (e) {
+    return { refus: refusDe(e) };
+  }
+  revalidatePath(PAGE_LISTE);
+  redirect(pageProgramme(id));
 }
 
 export async function nouvelleUe(programmeId: string, _etat: EtatUe, f: FormData): Promise<EtatUe> {

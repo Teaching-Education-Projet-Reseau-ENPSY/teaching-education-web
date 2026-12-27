@@ -248,11 +248,35 @@ async function routeProgrammes(req, res, chemin, institution, sub, admin, erreur
     PROGRAMMES.push(p);
     return repondre(201, vueProgramme(p));
   }
-  let m = chemin.match(/^\/api\/campus\/programmes\/([^/]+)(\/publication|\/ues)?$/);
+  let m = chemin.match(/^\/api\/campus\/programmes\/([^/]+)(\/publication|\/ues|\/nouvelle-version)?$/);
   if (m) {
     const p = programmeDe(m[1]);
     if (!p) return refuser(404, "RESSOURCE_INTROUVABLE", "Programme introuvable.");
     if (!m[2] && req.method === "GET") return repondre(200, vueProgramme(p));
+    // ProgrammeService.creerNouvelleVersion : corps facultatif, copie en brouillon des UE et matières.
+    if (m[2] === "/nouvelle-version" && req.method === "POST") {
+      if (!admin) return refuser(403, "ACCES_REFUSE", "Réservé à l'administrateur.");
+      const corps = enJson(await lireBrut(req));
+      const entree = journal.findLast(e => e.service === "api" && e.chemin === req.url);
+      if (entree) entree.corps = corps;
+      if (!corpsExact(corps, [], ["intitule", "annee"])
+        || (corps.intitule !== undefined && (typeof corps.intitule !== "string" || !corps.intitule.trim() || corps.intitule.length > 255))
+        || (corps.annee !== undefined && (typeof corps.annee !== "string" || !corps.annee.trim() || corps.annee.length > 50))) return ecart(corps);
+      if (p.etat !== "PUBLIE") return refuser(422, "VERSION_RESERVEE_AU_PUBLIE", "Seul un programme publié peut faire l'objet d'une nouvelle version.");
+      const origine = p.origineId ?? p.id;
+      if (PROGRAMMES.some(x => (x.origineId ?? x.id) === origine && x.version === p.version + 1)) {
+        return refuser(409, "VERSION_PROGRAMME_EXISTANTE", `La version ${p.version + 1} de ce programme existe déjà.`);
+      }
+      const copie = { id: uuid(), institutionId: institution, origineId: origine, intitule: corps.intitule?.trim() ?? p.intitule,
+        annee: corps.annee?.trim() ?? p.annee, version: p.version + 1, etat: "BROUILLON", creeLe: new Date().toISOString() };
+      PROGRAMMES.push(copie);
+      for (const ue of UES.filter(u => u.programmeId === p.id)) {
+        const ueCopie = { ...ue, id: uuid(), programmeId: copie.id, creeLe: copie.creeLe };
+        UES.push(ueCopie);
+        for (const x of MATIERES.filter(x => x.ueId === ue.id)) MATIERES.push({ ...x, id: uuid(), ueId: ueCopie.id, creeLe: copie.creeLe });
+      }
+      return repondre(201, vueProgramme(copie));
+    }
     if (m[2] === "/publication" && req.method === "PATCH") {
       if (!admin) return refuser(403, "ACCES_REFUSE", "Réservé à l'administrateur.");
       if (p.etat === "PUBLIE") return refuser(422, "PROGRAMME_DEJA_PUBLIE", "Ce programme est déjà publié.");

@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 const KERNEL = "http://localhost:9101";
 export const PORTAIL = "http://localhost:9103";
-type Entree = { service: string; chemin: string; institution?: string | null; jeton?: boolean; tenant?: string | null; cleApi?: string | null; prompt?: string | null; parametres?: Record<string, string>; retour?: string | null };
+type Entree = { service: string; chemin: string; institution?: string | null; jeton?: boolean; tenant?: string | null; cleApi?: string | null; prompt?: string | null; parametres?: Record<string, string>; retour?: string | null; corps?: unknown };
 type Journal = { journal: Entree[]; violations: unknown[] };
 
 export async function journal(): Promise<Journal> {

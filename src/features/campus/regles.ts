@@ -79,7 +79,12 @@ export const REFUS_CONNUS = [
   "CLASSE_ARCHIVEE", "PROGRAMME_INTROUVABLE", "PROGRAMME_NON_PUBLIE",
   // Programmes et inscriptions (ProgrammeService, InscriptionService)
   "PROGRAMME_DEJA_PUBLIE", "PROGRAMME_NON_MODIFIABLE", "FORMATEUR_INVALIDE", "ETUDIANT_HORS_INSTITUTION",
-  "ROLE_ETUDIANT_REQUIS", "INSCRIPTION_EXISTANTE", "TRANSITION_INSCRIPTION_INVALIDE", "INSCRIPTION_MODIFIEE"
+  "ROLE_ETUDIANT_REQUIS", "INSCRIPTION_EXISTANTE", "TRANSITION_INSCRIPTION_INVALIDE", "INSCRIPTION_MODIFIEE",
+  // Inscription en double : INSCRIPTION_EXISTANTE (service) ou ETUDIANT_DEJA_INSCRIT (contrainte
+  // uq_campus_inscription_active, deux demandes simultanées). Les deux sont gérés pour l'instant.
+  "ETUDIANT_DEJA_INSCRIT",
+  // Nouvelle version d'un programme (ProgrammeService.creerNouvelleVersion)
+  "VERSION_RESERVEE_AU_PUBLIE", "VERSION_PROGRAMME_EXISTANTE"
 ] as const;
 export type RefusConnu = (typeof REFUS_CONNUS)[number];
 export const refusConnu = (code: string): RefusConnu | null =>
@@ -98,6 +103,24 @@ export function lireNouveauProgramme(f: FormData): { programme: { intitule: stri
   if (!intitule || intitule.length > 255) erreurs.push("intitule");
   if (!annee || annee.length > 50) erreurs.push("annee");
   return erreurs.length > 0 ? { erreurs } : { programme: { intitule, annee } };
+}
+
+/**
+ * « Nouvelle version » (NouvelleVersionRequete) : les deux champs sont facultatifs. Vide ou
+ * identique au programme d'origine : le champ n'est pas envoyé, l'API reprend la valeur d'origine.
+ */
+export function lireNouvelleVersion(f: FormData, origine: { intitule: string; annee: string }):
+  { corps: { intitule?: string; annee?: string } } | { erreurs: ErreurProgramme[] } {
+  const intitule = texte(f, "intitule");
+  const annee = texte(f, "annee");
+  const erreurs: ErreurProgramme[] = [];
+  if (intitule.length > 255) erreurs.push("intitule");
+  if (annee.length > 50) erreurs.push("annee");
+  if (erreurs.length > 0) return { erreurs };
+  const corps: { intitule?: string; annee?: string } = {};
+  if (intitule && intitule !== origine.intitule) corps.intitule = intitule;
+  if (annee && annee !== origine.annee) corps.annee = annee;
+  return { corps };
 }
 
 export type ErreurUe = "code" | "intitule" | "credits";

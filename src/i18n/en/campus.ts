@@ -141,6 +141,9 @@ export const campus: Dictionnaire["campus"] = {
       ETUDIANT_HORS_INSTITUTION: "This student does not belong to the institution. Check the identifier.",
       ROLE_ETUDIANT_REQUIS: "This user does not have the student role in the institution.",
       INSCRIPTION_EXISTANTE: "This student is already enrolled in this programme.",
+      ETUDIANT_DEJA_INSCRIT: "This student is already enrolled in this programme.",
+      VERSION_RESERVEE_AU_PUBLIE: "Only a published programme can have a new version.",
+      VERSION_PROGRAMME_EXISTANTE: "This version of the programme already exists: open it from the programme list.",
       TRANSITION_INSCRIPTION_INVALIDE: "This change is no longer possible: a cancelled enrolment is final.",
       INSCRIPTION_MODIFIEE: "The enrolment was changed in the meantime. Reload the page.",
       nonAdministrateur: "Only an administrator of the institution can do this.",
@@ -178,6 +181,15 @@ export const campus: Dictionnaire["campus"] = {
     aucuneMatiere: "No subject in this unit.",
     coefficient: (c: string) => `weight ${c}`,
     formateur: (id: string) => `trainer ${id}`,
+    nouvelleVersion: {
+      titre: (n: number) => `Prepare version ${n}`,
+      description: "To change this programme, create a new version: it copies its course units and subjects as a draft, for you to edit before publishing it. This programme and its enrolments stay as they are.",
+      champIntitule: "Title",
+      champAnnee: "Year",
+      bouton: "Create the new version",
+      enCours: "Creating…",
+      erreurs: { intitule: "The title is 255 characters at most.", annee: "The year is 50 characters at most." }
+    },
     ajoutUe: {
       titre: "Add a teaching unit",
       champCode: "Code",
