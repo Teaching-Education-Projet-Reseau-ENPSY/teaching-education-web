@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compterMembres, lireNouvelleRessource } from "@/features/campus/regles";
+import { compterMembres, lireNouveauMembre, lireNouvelleClasse, lireNouvelleRessource, refusConnu } from "@/features/campus/regles";
 
 const formulaire = (champs: Record<string, string>) => {
   const f = new FormData();
@@ -30,5 +30,39 @@ describe("compterMembres", () => {
   it("compte formateurs et étudiants, ignore les tuteurs", () => {
     expect(compterMembres([{ role: "FORMATEUR" }, { role: "ETUDIANT" }, { role: "ETUDIANT" }, { role: "TUTEUR" }]))
       .toEqual({ formateurs: 1, etudiants: 2 });
+  });
+});
+
+describe("lireNouvelleClasse (CreerClasseRequete)", () => {
+  const PROGRAMME = "33333333-cccc-4ccc-8ccc-000000000001";
+  it("nom et année nettoyés ; sans programme, le champ n'est pas envoyé", () => {
+    expect(lireNouvelleClasse(formulaire({ nom: " L3 Réseaux ", anneeAcademique: "2026-2027 ", programmeId: "" })))
+      .toEqual({ classe: { nom: "L3 Réseaux", anneeAcademique: "2026-2027" } });
+  });
+  it("programme rattaché", () => {
+    expect(lireNouvelleClasse(formulaire({ nom: "L3", anneeAcademique: "2026-2027", programmeId: PROGRAMME })))
+      .toEqual({ classe: { nom: "L3", anneeAcademique: "2026-2027", programmeId: PROGRAMME } });
+  });
+  it("champs requis, longueurs du contrat, programme non UUID", () => {
+    expect(lireNouvelleClasse(formulaire({}))).toEqual({ erreurs: ["nom", "anneeAcademique"] });
+    expect(lireNouvelleClasse(formulaire({ nom: "x".repeat(256), anneeAcademique: "y".repeat(51), programmeId: "p-1" })))
+      .toEqual({ erreurs: ["nom", "anneeAcademique", "programmeId"] });
+  });
+});
+
+describe("lireNouveauMembre (AjouterMembreRequete)", () => {
+  it("identifiant nettoyé et rôle", () => {
+    expect(lireNouveauMembre(formulaire({ utilisateurId: " u-1234 ", role: "ETUDIANT" }))).toEqual({ membre: { utilisateurId: "u-1234", role: "ETUDIANT" } });
+  });
+  it("identifiant vide ou trop long, rôle inconnu", () => {
+    expect(lireNouveauMembre(formulaire({ utilisateurId: "", role: "ADMINISTRATEUR" }))).toEqual({ erreurs: ["utilisateurId", "role"] });
+    expect(lireNouveauMembre(formulaire({ utilisateurId: "u".repeat(65), role: "TUTEUR" }))).toEqual({ erreurs: ["utilisateurId"] });
+  });
+});
+
+describe("refusConnu", () => {
+  it("garde les refus métier de l'API, pas les autres codes", () => {
+    expect(refusConnu("MEMBRE_EXISTANT")).toBe("MEMBRE_EXISTANT");
+    expect(refusConnu("ACCES_REFUSE")).toBeNull();
   });
 });

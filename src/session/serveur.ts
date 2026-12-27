@@ -1,9 +1,10 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { appelApi } from "@/api/serveur";
 import { COOKIE_ACCES, COOKIE_INSTITUTION } from "./cookies";
 import { contenuJeton } from "./jetons";
-import { Moi } from "./moi";
+import { Moi, type RoleCampus } from "./moi";
 
 /** Ce que l'interface affiche de l'utilisateur connecté (lu dans le jeton, sans appel réseau). */
 export type Identite = { nom: string; email: string | null; initiales: string };
@@ -37,3 +38,14 @@ export async function exigerConnexion(suite: string): Promise<Identite> {
 export async function institutionChoisie(): Promise<string | null> {
   return (await cookies()).get(COOKIE_INSTITUTION)?.value ?? null;
 }
+
+/**
+ * Rôles de l'utilisateur dans l'institution choisie (GET /api/moi, une fois par requête). Pour
+ * réserver un écran à un rôle : l'API refuse de toute façon l'opération, mais certaines lectures
+ * (classe, membres) sont ouvertes aux membres, et l'écran ne doit pas proposer ce qui échouera.
+ */
+export const rolesCourants = cache(async (): Promise<readonly RoleCampus[]> => {
+  const institution = await institutionChoisie();
+  if (!institution) return [];
+  return (await moi()).institutions.find(i => i.institutionId === institution)?.roles ?? [];
+});

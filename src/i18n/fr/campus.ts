@@ -73,6 +73,71 @@ export const campus = {
       indisponible: "L'opération n'a pas pu être enregistrée. Réessayez dans un instant."
     }
   },
+  administrateur: {
+    classesTitre: "Classes",
+    classesDescription: "Toutes les classes virtuelles de l'institution. Créez-les, affectez-y formateurs et étudiants, archivez-les en fin d'année.",
+    aucuneClasse: "Aucune classe pour l'instant",
+    aucuneClasseDetail: "Créez la première classe avec le formulaire ci-dessus.",
+    programmeDe: (intitule: string) => `Programme : ${intitule}`,
+    creation: {
+      titre: "Créer une classe",
+      champNom: "Nom de la classe",
+      champAnnee: "Année académique",
+      aideAnnee: "Par exemple 2026-2027.",
+      champProgramme: "Programme (facultatif)",
+      sansProgramme: "Aucun programme",
+      aideProgramme: "Seuls les programmes publiés peuvent être rattachés.",
+      bouton: "Créer la classe",
+      enCours: "Création…",
+      erreurs: {
+        nom: "Indiquez un nom de 255 caractères au plus.",
+        anneeAcademique: "Indiquez l'année académique, 50 caractères au plus.",
+        programmeId: "Le programme choisi n'est pas valide."
+      }
+    },
+    classeDescription: (annee: string) => `Année ${annee}. Affectez les formateurs et les étudiants de la classe.`,
+    archivee: "Classe archivée : consultation seule, plus aucun membre ne peut y être ajouté.",
+    archiver: "Archiver la classe",
+    confirmerArchivage: "Confirmer l'archivage",
+    questionArchivage: "Archiver cette classe ? Elle passera en consultation seule pour tous ses membres. Ce choix est définitif.",
+    archivageEnCours: "Archivage…",
+    annuler: "Annuler",
+    membres: "Membres",
+    aucunMembre: "Aucun membre pour l'instant",
+    aucunMembreDetail: "Ajoutez le formateur, puis les étudiants inscrits au programme.",
+    roles: { FORMATEUR: "Formateur", ETUDIANT: "Étudiant", TUTEUR: "Tuteur" },
+    ajouteLe: (date: string) => `ajouté le ${date}`,
+    ajout: {
+      titre: "Ajouter un membre",
+      champIdentifiant: "Identifiant de l'utilisateur",
+      aideIdentifiant: "L'identifiant Yowyob du compte (par exemple u-1234), communiqué par la personne ou par Yowyob.",
+      champRole: "Rôle dans la classe",
+      choisirRole: "Choisir un rôle",
+      bouton: "Ajouter",
+      enCours: "Ajout…",
+      ajoute: (id: string) => `${id} est ajouté à la classe.`,
+      erreurs: {
+        utilisateurId: "Indiquez l'identifiant de l'utilisateur, 64 caractères au plus.",
+        role: "Choisissez le rôle dans la classe."
+      }
+    },
+    retirer: "Retirer",
+    confirmerRetrait: "Confirmer le retrait",
+    questionRetrait: (id: string) => `Retirer ${id} de la classe ? Il n'aura plus accès à ses ressources.`,
+    retraitEnCours: "Retrait…",
+    refus: {
+      UTILISATEUR_HORS_INSTITUTION: "Cet utilisateur n'appartient pas à l'institution. Vérifiez l'identifiant.",
+      ROLE_CAMPUS_INCOMPATIBLE: "Cet utilisateur n'a pas ce rôle dans l'institution : un formateur doit être formateur, un étudiant ou un tuteur doit être étudiant.",
+      ETUDIANT_NON_INSCRIT: "Cet étudiant n'est pas inscrit au programme de la classe, ou son inscription n'est pas active.",
+      MEMBRE_EXISTANT: "Cet utilisateur a déjà ce rôle dans la classe.",
+      CLASSE_ARCHIVEE: "La classe est archivée : plus aucun membre ne peut y être ajouté.",
+      PROGRAMME_INTROUVABLE: "Ce programme n'existe pas dans l'institution.",
+      PROGRAMME_NON_PUBLIE: "Une classe ne peut être rattachée qu'à un programme publié.",
+      nonAdministrateur: "Seul un administrateur de l'institution peut faire cette opération.",
+      introuvable: "Cette classe n'existe plus. Rechargez la page.",
+      indisponible: "L'opération n'a pas pu être enregistrée. Réessayez dans un instant."
+    }
+  },
   types: {
     FICHE_DE_COURS: "Fiche de cours",
     TD: "TD",

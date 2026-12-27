@@ -54,6 +54,7 @@ const COMPTES_PORTAIL = [
   { libelle: "nouveau@exemple.cm", sub: "u-nouveau", email: "nouveau@exemple.cm" },
   { libelle: "vendeur@exemple.cm", sub: "u-vendeur", email: "vendeur@exemple.cm" },
   { libelle: "campus@exemple.cm", sub: "u-campus", email: "campus@exemple.cm", organisation: "org-isl" },
+  { libelle: "admin@exemple.cm", sub: "u-admin", email: "admin@exemple.cm", organisation: "org-isl" },
   { libelle: "formateur@exemple.cm", sub: "u-formateur", email: "formateur@exemple.cm", organisation: "org-isl" },
   { libelle: "multi@exemple.cm", sub: "u-multi", email: "multi@exemple.cm", organisation: "org-isl" },
   { libelle: "homonyme@exemple.cm (ISL)", sub: "u-hom-isl", email: "homonyme@exemple.cm", organisation: "org-isl" },
@@ -114,7 +115,7 @@ http.createServer(async (req, res) => {
   if (chemin === "/_test/journal") return json(res, 200, { journal, violations });
   if (chemin === "/_test/duree-jeton") { dureeJeton = corps.secondes; return json(res, 200, {}); }
   if (chemin === "/_test/etat-compte") { if (corps.code) comptesFermes.set(corps.sub, corps.code); else comptesFermes.delete(corps.sub); return json(res, 200, {}); }
-  if (chemin === "/_test/reinitialiser") { journal.length = 0; violations.length = 0; dureeJeton = 3600; codes.clear(); comptesFermes.clear(); consentementsInitiaux(); ressourcesInitiales(); return json(res, 200, {}); }
+  if (chemin === "/_test/reinitialiser") { journal.length = 0; violations.length = 0; dureeJeton = 3600; codes.clear(); comptesFermes.clear(); consentementsInitiaux(); ressourcesInitiales(); classesInitiales(); return json(res, 200, {}); }
 
   journal.push({ service: "kernel", chemin, cleApi: req.headers["x-api-key"] ?? null, tenant: req.headers["x-tenant-id"] ?? null });
   if (chemin === "/oauth2/token" && req.method === "POST") return echangerCode(req, res, brut);
@@ -173,13 +174,35 @@ http.createServer((req, res) => {
 
 // Classes virtuelles (contrat campus.yaml). u-campus et u-hom-isl sont étudiants de l'ISL.
 const ETUDIANTS_ISL = ["u-campus", "u-hom-isl"];
-const CLASSES = [
+const CLASSES_INITIALES = [
   { id: "c-reseaux", institutionId: INSTITUTION_1, nom: "Réseaux IP", anneeAcademique: "2026-2027", archivee: false, membres: ETUDIANTS_ISL, formateurs: ["u-formateur"] },
   { id: "c-archive", institutionId: INSTITUTION_1, nom: "Algorithmique", anneeAcademique: "2025-2026", archivee: true, membres: ETUDIANTS_ISL, formateurs: ["u-formateur"] },
   { id: "c-retire", institutionId: INSTITUTION_1, nom: "Compilation", anneeAcademique: "2026-2027", archivee: false, membres: [], formateurs: [] },
   { id: "c-ensp", institutionId: INSTITUTION_2, nom: "Électronique", anneeAcademique: "2026-2027", archivee: false, membres: ["u-hom-ensp"], formateurs: [] }
 ];
-const vueClasse = c => ({ id: c.id, nom: c.nom, anneeAcademique: c.anneeAcademique, archivee: c.archivee, programmeId: null, matiereId: null, creeLe: "2026-09-01T08:00:00Z" });
+const CLASSES = [];
+function classesInitiales() {
+  CLASSES.length = 0;
+  CLASSES.push(...CLASSES_INITIALES.map(c => ({ ...c, programmeId: c.programmeId ?? null, membres: [...c.membres], formateurs: [...c.formateurs], tuteurs: [] })));
+}
+classesInitiales();
+const PROGRAMMES = [
+  { id: "33333333-cccc-4ccc-8ccc-000000000001", institutionId: INSTITUTION_1, intitule: "Licence Réseaux", annee: "2026-2027", version: 1, etat: "PUBLIE", creeLe: "2026-08-01T08:00:00Z" },
+  { id: "33333333-cccc-4ccc-8ccc-000000000002", institutionId: INSTITUTION_1, intitule: "Master Sécurité", annee: "2026-2027", version: 1, etat: "BROUILLON", creeLe: "2026-08-02T08:00:00Z" }
+];
+/** Rôles dans chaque institution, comme GET /api/moi et AutorisationsCampus. */
+const ROLES_INSTITUTIONS = {
+  "u-public": [],
+  "u-campus": [{ institutionId: INSTITUTION_1, roles: ["ETUDIANT"] }],
+  "u-admin": [{ institutionId: INSTITUTION_1, roles: ["ADMINISTRATEUR"] }],
+  "u-formateur": [{ institutionId: INSTITUTION_1, roles: ["FORMATEUR"] }],
+  "u-multi": [{ institutionId: INSTITUTION_1, roles: ["FORMATEUR"] }, { institutionId: INSTITUTION_2, roles: ["ADMINISTRATEUR"] }],
+  "u-hom-isl": [{ institutionId: INSTITUTION_1, roles: ["ETUDIANT"] }],
+  "u-hom-ensp": [{ institutionId: INSTITUTION_2, roles: ["ADMINISTRATEUR"] }]
+};
+const rolesDans = (sub, institution) => (ROLES_INSTITUTIONS[sub] ?? []).find(i => i.institutionId === institution)?.roles ?? [];
+
+const vueClasse = c => ({ id: c.id, nom: c.nom, anneeAcademique: c.anneeAcademique, archivee: c.archivee, programmeId: c.programmeId, matiereId: null, creeLe: c.creeLe ?? "2026-09-01T08:00:00Z" });
 const RESSOURCES_INITIALES = [
   { id: "r-1", classeId: "c-reseaux", titre: "Adressage IPv4", type: "FICHE_DE_COURS", etat: "PUBLIEE", version: 1, echeance: null, fichierId: "f-1", creeLe: "2026-12-01T08:00:00Z" },
   { id: "r-2", classeId: "c-reseaux", titre: "TD 3 : sous-réseaux", type: "TD", etat: "PUBLIEE", version: 2, echeance: "2026-12-20", fichierId: "f-2", creeLe: "2026-12-05T08:00:00Z" },
@@ -197,6 +220,45 @@ function ecartRessource(corps) {
   if (!TYPES_RESSOURCE.includes(corps.type)) return "type";
   if (corps.echeance !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(corps.echeance)) return "echeance";
   return null;
+}
+
+const CHAMPS_ROLE = { FORMATEUR: "formateurs", ETUDIANT: "membres", TUTEUR: "tuteurs" };
+const membresDe = c => Object.entries(CHAMPS_ROLE).flatMap(([role, champ]) =>
+  c[champ].map(u => ({ id: `m-${c.id}-${role}-${u}`, classeId: c.id, utilisateurId: u, role, creeLe: "2026-09-01T08:00:00Z" })));
+/** Corps de CreerClasseRequete (campus.yaml) : nom et année requis, programme facultatif. */
+function ecartClasse(corps) {
+  const permis = ["nom", "anneeAcademique", "programmeId", "matiereId"];
+  if (Object.keys(corps).some(k => !permis.includes(k))) return "champ hors contrat";
+  if (typeof corps.nom !== "string" || !corps.nom.trim() || corps.nom.length > 255) return "nom";
+  if (typeof corps.anneeAcademique !== "string" || !corps.anneeAcademique.trim() || corps.anneeAcademique.length > 50) return "anneeAcademique";
+  if (corps.programmeId !== undefined && !/^[0-9a-f-]{36}$/.test(corps.programmeId)) return "programmeId";
+  return null;
+}
+/** Routes réservées à l'administrateur, avec les refus de ClasseVirtuelleService. true : réponse envoyée ; undefined : route suivante. */
+async function routeAdministrateur(req, res, c, sous, membreId, erreurApi) {
+  if (sous === "archivage" && req.method === "PATCH") { c.archivee = true; json(res, 200, vueClasse(c)); return true; }
+  if (sous === "membres" && !membreId && req.method === "POST") {
+    const corps = enJson(await lireBrut(req));
+    if (Object.keys(corps).sort().join(",") !== "role,utilisateurId" || !CHAMPS_ROLE[corps.role] || typeof corps.utilisateurId !== "string" || corps.utilisateurId.length > 64) {
+      violations.push({ chemin: req.url, contrat: "campus.yaml", corps }); erreurApi(400, "REQUETE_INVALIDE", "Corps non conforme."); return true;
+    }
+    if (c.archivee) { erreurApi(422, "CLASSE_ARCHIVEE", "Impossible d'ajouter un membre à une classe archivée."); return true; }
+    const roles = rolesDans(corps.utilisateurId.trim(), c.institutionId);
+    if (roles.length === 0) { erreurApi(422, "UTILISATEUR_HORS_INSTITUTION", "L'utilisateur n'appartient pas à cette institution."); return true; }
+    const attendu = corps.role === "FORMATEUR" ? "FORMATEUR" : "ETUDIANT";
+    if (!roles.includes(attendu)) { erreurApi(422, "ROLE_CAMPUS_INCOMPATIBLE", `L'utilisateur ne possède pas le rôle ${attendu} dans l'institution.`); return true; }
+    const liste = c[CHAMPS_ROLE[corps.role]];
+    if (liste.includes(corps.utilisateurId.trim())) { erreurApi(409, "MEMBRE_EXISTANT", "Cet utilisateur possède déjà ce rôle dans la classe."); return true; }
+    liste.push(corps.utilisateurId.trim());
+    json(res, 201, membresDe(c).find(m => m.utilisateurId === corps.utilisateurId.trim() && m.role === corps.role));
+    return true;
+  }
+  if (sous === "membres" && membreId && req.method === "DELETE") {
+    const membre = membresDe(c).find(m => m.id === membreId);
+    if (membre) { const liste = c[CHAMPS_ROLE[membre.role]]; liste.splice(liste.indexOf(membre.utilisateurId), 1); }
+    res.writeHead(204); res.end(); return true;
+  }
+  return undefined;
 }
 
 // ------------------------------------------------------------------ fausse API (contrat socle.yaml)
@@ -253,25 +315,42 @@ http.createServer(async (req, res) => {
     if (!institution) return erreurApi(400, "INSTITUTION_REQUISE", "En-tête X-Institution-Id requis.");
     const chemin = req.url.split("?")[0];
     const page = elements => json(res, 200, { elements, page: 0, taille: 100, total: elements.length, pages: 1 });
+    const admin = rolesDans(sub, institution).includes("ADMINISTRATEUR");
+    if (chemin === "/api/campus/programmes" && req.method === "GET") {
+      return page(PROGRAMMES.filter(p => p.institutionId === institution).map(p => ({ id: p.id, intitule: p.intitule, annee: p.annee, version: p.version, etat: p.etat, creeLe: p.creeLe })));
+    }
     if (chemin === "/api/campus/classes" && req.method === "GET") {
-      return page(CLASSES.filter(c => c.institutionId === institution && (c.membres.includes(sub) || c.formateurs.includes(sub))).map(vueClasse));
+      // L'administrateur voit toutes les classes de l'institution (ClasseVirtuelleService.listerClasses).
+      return page(CLASSES.filter(c => c.institutionId === institution && (admin || c.membres.includes(sub) || c.formateurs.includes(sub))).map(vueClasse));
+    }
+    if (chemin === "/api/campus/classes" && req.method === "POST") {
+      if (!admin) return erreurApi(403, "ACCES_REFUSE", "Réservé à l'administrateur.");
+      const corps = enJson(await lireBrut(req));
+      const ecart = ecartClasse(corps);
+      if (ecart) { violations.push({ chemin: req.url, contrat: "campus.yaml", corps, ecart }); return erreurApi(400, "REQUETE_INVALIDE", "Corps non conforme."); }
+      if (corps.programmeId) {
+        const p = PROGRAMMES.find(x => x.id === corps.programmeId && x.institutionId === institution);
+        if (!p) return erreurApi(422, "PROGRAMME_INTROUVABLE", "Le programme rattaché n'existe pas dans cette institution.");
+        if (p.etat !== "PUBLIE") return erreurApi(422, "PROGRAMME_NON_PUBLIE", "Une classe virtuelle ne peut être rattachée qu'à un programme publié.");
+      }
+      const c = { id: `c-${CLASSES.length + 1}-${Date.now()}`, institutionId: institution, nom: corps.nom, anneeAcademique: corps.anneeAcademique, archivee: false, programmeId: corps.programmeId ?? null, membres: [], formateurs: [], tuteurs: [], creeLe: new Date().toISOString() };
+      CLASSES.push(c);
+      return json(res, 201, vueClasse(c));
     }
     // Comme ClasseVirtuelleService et RessourceClasseService : 404 hors institution, 403 hors classe ;
     // le formateur affecté voit toutes les ressources et les modifie, l'étudiant ne voit que les publiées.
-    const m = chemin.match(/^\/api\/campus\/classes\/([^/]+)(?:\/(ressources|membres)(?:\/([^/]+)(\/publication)?)?)?$/);
+    const m = chemin.match(/^\/api\/campus\/classes\/([^/]+)(?:\/(ressources|membres|archivage)(?:\/([^/]+)(\/publication)?)?)?$/);
     if (m) {
       const [, classeId, sous, ressourceId, publication] = m;
       const c = CLASSES.find(x => x.id === classeId && x.institutionId === institution);
       if (!c) return erreurApi(404, "RESSOURCE_INTROUVABLE", "Classe introuvable.");
-      const formateur = c.formateurs.includes(sub);
-      if (!formateur && !c.membres.includes(sub)) return erreurApi(403, "ACCES_REFUSE", "Vous n'êtes pas affecté ou membre de cette classe virtuelle.");
-      if (!sous && req.method === "GET") return json(res, 200, vueClasse(c));
-      if (sous === "membres" && !ressourceId && req.method === "GET") {
-        return json(res, 200, [
-          ...c.formateurs.map(u => ({ id: `m-${c.id}-${u}`, classeId: c.id, utilisateurId: u, role: "FORMATEUR", creeLe: "2026-09-01T08:00:00Z" })),
-          ...c.membres.map(u => ({ id: `m-${c.id}-${u}`, classeId: c.id, utilisateurId: u, role: "ETUDIANT", creeLe: "2026-09-01T08:00:00Z" }))
-        ]);
+      if (admin) {
+        if (await routeAdministrateur(req, res, c, sous, ressourceId, erreurApi)) return;
       }
+      const formateur = c.formateurs.includes(sub);
+      if (!admin && !formateur && !c.membres.includes(sub)) return erreurApi(403, "ACCES_REFUSE", "Vous n'êtes pas affecté ou membre de cette classe virtuelle.");
+      if (!sous && req.method === "GET") return json(res, 200, vueClasse(c));
+      if (sous === "membres" && !ressourceId && req.method === "GET") return json(res, 200, membresDe(c));
       if (sous === "ressources" && !ressourceId && req.method === "GET") {
         return page(RESSOURCES.filter(r => r.classeId === c.id && (formateur || r.etat === "PUBLIEE")));
       }
@@ -293,14 +372,7 @@ http.createServer(async (req, res) => {
     }
   }
   if (req.url === "/api/moi") {
-    const institutions = {
-      "u-public": [],
-      "u-campus": [{ institutionId: INSTITUTION_1, roles: ["ETUDIANT"] }],
-      "u-formateur": [{ institutionId: INSTITUTION_1, roles: ["FORMATEUR"] }],
-      "u-multi": [{ institutionId: INSTITUTION_1, roles: ["FORMATEUR"] }, { institutionId: INSTITUTION_2, roles: ["ADMINISTRATEUR"] }],
-      "u-hom-isl": [{ institutionId: INSTITUTION_1, roles: ["ETUDIANT"] }],
-      "u-hom-ensp": [{ institutionId: INSTITUTION_2, roles: ["ADMINISTRATEUR"] }]
-    }[sub] ?? [];
+    const institutions = ROLES_INSTITUTIONS[sub] ?? [];
     return json(res, 200, { id: sub, email: `${sub}@exemple.cm`, nomUtilisateur: sub, institutions, rolesPlateforme: [] });
   }
   return json(res, 404, { success: false, status: 404, error: "Not Found", code: "RESSOURCE_INTROUVABLE", message: "Introuvable.", timestamp: new Date().toISOString() });

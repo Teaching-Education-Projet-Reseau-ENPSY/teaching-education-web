@@ -92,3 +92,41 @@ export function publierRessource(classeId: string, ressourceId: string) {
 export function supprimerRessource(classeId: string, ressourceId: string) {
   return appelApi(`${chemin(classeId)}/ressources/${encodeURIComponent(ressourceId)}`, { methode: "DELETE", schema: z.undefined(), institution: true });
 }
+
+// ------------------------------------------------------------------ administrateur de l'institution
+// Réservé au rôle ADMINISTRATEUR (ClasseVirtuelleService) : il voit toutes les classes de
+// l'institution, les crée, les archive et en gère les membres.
+
+export const Programme = z.object({
+  id: z.string(),
+  intitule: z.string(),
+  annee: z.string(),
+  version: z.number(),
+  etat: z.enum(["BROUILLON", "PUBLIE", "ARCHIVE"]),
+  creeLe: z.string().optional()
+});
+export type Programme = z.infer<typeof Programme>;
+
+/** Corps de CreerClasseRequete (campus.yaml). La matière viendra avec l'écran des programmes. */
+export type NouvelleClasse = { nom: string; anneeAcademique: string; programmeId?: string };
+export type NouveauMembre = { utilisateurId: string; role: z.infer<typeof RoleClasse> };
+
+export function programmes() {
+  return appelApi("/api/campus/programmes?page=0&taille=100", { schema: page(Programme), institution: true });
+}
+
+export function creerClasse(classe: NouvelleClasse) {
+  return appelApi("/api/campus/classes", { methode: "POST", corps: classe, schema: Classe, institution: true });
+}
+
+export function archiverClasse(classeId: string) {
+  return appelApi(`${chemin(classeId)}/archivage`, { methode: "PATCH", schema: Classe, institution: true });
+}
+
+export function ajouterMembre(classeId: string, membre: NouveauMembre) {
+  return appelApi(`${chemin(classeId)}/membres`, { methode: "POST", corps: membre, schema: MembreClasse, institution: true });
+}
+
+export function retirerMembre(classeId: string, membreId: string) {
+  return appelApi(`${chemin(classeId)}/membres/${encodeURIComponent(membreId)}`, { methode: "DELETE", schema: z.undefined(), institution: true });
+}
