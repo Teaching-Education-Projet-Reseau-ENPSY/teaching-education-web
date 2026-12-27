@@ -170,6 +170,21 @@ http.createServer((req, res) => {
   res.writeHead(404); res.end();
 }).listen(9103);
 
+// Classes virtuelles (contrat campus.yaml). u-campus et u-hom-isl sont étudiants de l'ISL.
+const ETUDIANTS_ISL = ["u-campus", "u-hom-isl"];
+const CLASSES = [
+  { id: "c-reseaux", institutionId: INSTITUTION_1, nom: "Réseaux IP", anneeAcademique: "2026-2027", archivee: false, membres: ETUDIANTS_ISL },
+  { id: "c-archive", institutionId: INSTITUTION_1, nom: "Algorithmique", anneeAcademique: "2025-2026", archivee: true, membres: ETUDIANTS_ISL },
+  { id: "c-retire", institutionId: INSTITUTION_1, nom: "Compilation", anneeAcademique: "2026-2027", archivee: false, membres: [] },
+  { id: "c-ensp", institutionId: INSTITUTION_2, nom: "Électronique", anneeAcademique: "2026-2027", archivee: false, membres: ["u-hom-ensp"] }
+];
+const vueClasse = c => ({ id: c.id, nom: c.nom, anneeAcademique: c.anneeAcademique, archivee: c.archivee, programmeId: null, matiereId: null, creeLe: "2026-09-01T08:00:00Z" });
+const RESSOURCES = [
+  { id: "r-1", classeId: "c-reseaux", titre: "Adressage IPv4", type: "FICHE_DE_COURS", etat: "PUBLIEE", version: 1, echeance: null, fichierId: "f-1", creeLe: "2026-12-01T08:00:00Z" },
+  { id: "r-2", classeId: "c-reseaux", titre: "TD 3 : sous-réseaux", type: "TD", etat: "PUBLIEE", version: 2, echeance: "2026-12-20", fichierId: "f-2", creeLe: "2026-12-05T08:00:00Z" },
+  { id: "r-3", classeId: "c-reseaux", titre: "Brouillon du formateur", type: "QUIZ", etat: "BROUILLON", version: 1, echeance: null, fichierId: null, creeLe: "2026-12-06T08:00:00Z" }
+];
+
 // ------------------------------------------------------------------ fausse API (contrat socle.yaml)
 http.createServer(async (req, res) => {
   const auth = req.headers.authorization ?? "";
@@ -216,6 +231,23 @@ http.createServer(async (req, res) => {
       const c = { id: `c-${consentements.size + 1}`, document: corps.document, version: corps.version, accepteLe: new Date().toISOString() };
       consentements.set(sub, c);
       return json(res, 201, c);
+    }
+  }
+  if (req.url.startsWith("/api/campus/")) {
+    // Contrat campus.yaml (M4) : institution obligatoire, filtrage par membre comme ClasseVirtuelleService.
+    const institution = req.headers["x-institution-id"];
+    if (!institution) return erreurApi(400, "INSTITUTION_REQUISE", "En-tête X-Institution-Id requis.");
+    const chemin = req.url.split("?")[0];
+    const page = elements => json(res, 200, { elements, page: 0, taille: 100, total: elements.length, pages: 1 });
+    if (chemin === "/api/campus/classes") {
+      return page(CLASSES.filter(c => c.institutionId === institution && c.membres.includes(sub)).map(vueClasse));
+    }
+    const m = chemin.match(/^\/api\/campus\/classes\/([^/]+)(\/ressources)?$/);
+    if (m) {
+      const c = CLASSES.find(x => x.id === m[1] && x.institutionId === institution);
+      if (!c) return erreurApi(404, "RESSOURCE_INTROUVABLE", "Classe introuvable.");
+      if (!c.membres.includes(sub)) return erreurApi(403, "ACCES_REFUSE", "Vous n'êtes pas affecté ou membre de cette classe virtuelle.");
+      return m[2] ? page(RESSOURCES.filter(r => r.classeId === c.id && r.etat === "PUBLIEE")) : json(res, 200, vueClasse(c));
     }
   }
   if (req.url === "/api/moi") {

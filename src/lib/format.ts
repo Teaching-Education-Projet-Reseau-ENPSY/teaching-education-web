@@ -8,6 +8,12 @@ const dateLongue = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "lo
 const dateCourte = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
 const heure = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
 export const date = (iso: string) => dateLongue.format(new Date(iso));
+
+/** Date longue dans la langue de l'interface (« 3 décembre 2026 », « 3 December 2026 »). */
+export const dateSelon = (langue: string) => {
+  const f = new Intl.DateTimeFormat(langue === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  return (iso: string) => f.format(new Date(iso));
+};
 export const dateC = (iso: string) => dateCourte.format(new Date(iso));
 export const dateHeure = (iso: string) => `${dateCourte.format(new Date(iso))} à ${heure.format(new Date(iso))}`;
 
