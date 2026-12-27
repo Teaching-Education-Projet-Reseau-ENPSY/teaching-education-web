@@ -132,7 +132,7 @@ const ORGANISATIONS = {
   [INSTITUTION_1]: { organizationId: "org-isl", code: "ISL", nom: "Institut Supérieur de Logistique" },
   [INSTITUTION_2]: { organizationId: "org-ensp", code: "ENSP", nom: "École Nationale Supérieure Polytechnique" }
 };
-const contextesTest = { mfa: [], nonEligibles: [] };
+const contextesTest = { mfa: [], nonEligibles: [], nonRelies: [] };
 let pannes = [];
 
 /** GET /api/auth/me/contexts et POST /api/auth/switch-context (SDK YowAuth : listWorkContexts, switchWorkContext). */
@@ -181,8 +181,8 @@ http.createServer(async (req, res) => {
   // Contexte Kernel : second facteur exigé (mfa) ou organisation non abonnée (nonEligibles).
   // Panne simulée de l'API : toute lecture (GET) dont le chemin commence par un de ces préfixes répond 503.
   if (chemin === "/_test/pannes") { pannes = corps.prefixes ?? []; return json(res, 200, {}); }
-  if (chemin === "/_test/contextes") { contextesTest.mfa = corps.mfa ?? []; contextesTest.nonEligibles = corps.nonEligibles ?? []; return json(res, 200, {}); }
-  if (chemin === "/_test/reinitialiser") { pannes = []; contextesTest.mfa = []; contextesTest.nonEligibles = []; orgCourante.clear(); exportsDonnees.clear(); journal.length = 0; violations.length = 0; dureeJeton = 3600; codes.clear(); comptesFermes.clear(); consentementsInitiaux(); ressourcesInitiales(); classesInitiales(); programmesInitiaux(); return json(res, 200, {}); }
+  if (chemin === "/_test/contextes") { contextesTest.mfa = corps.mfa ?? []; contextesTest.nonEligibles = corps.nonEligibles ?? []; contextesTest.nonRelies = corps.nonRelies ?? []; return json(res, 200, {}); }
+  if (chemin === "/_test/reinitialiser") { pannes = []; contextesTest.mfa = []; contextesTest.nonEligibles = []; contextesTest.nonRelies = []; orgCourante.clear(); exportsDonnees.clear(); journal.length = 0; violations.length = 0; dureeJeton = 3600; codes.clear(); comptesFermes.clear(); consentementsInitiaux(); ressourcesInitiales(); classesInitiales(); programmesInitiaux(); return json(res, 200, {}); }
 
   journal.push({ service: "kernel", chemin, cleApi: req.headers["x-api-key"] ?? null, tenant: req.headers["x-tenant-id"] ?? null });
   if (chemin === "/oauth2/token" && req.method === "POST") return echangerCode(req, res, brut);
@@ -724,8 +724,9 @@ http.createServer(async (req, res) => {
     const o = ORGANISATIONS[fiche[1]];
     const roles = rolesDans(sub, fiche[1]);
     if (!o || roles.length === 0) return erreurApi(404, "RESSOURCE_INTROUVABLE", "Institution introuvable.");
-    const resume = { nom: o.nom, code: o.code, badgeVerifie: true };
-    return json(res, 200, roles.includes("ADMINISTRATEUR") ? { id: fiche[1], ...resume, etat: "VERIFIEE", organisationKernelId: o.organizationId } : resume);
+    // organisationKernelId pour tous les membres (PR M3) ; null tant que l'organisation n'est pas créée.
+    const resume = { nom: o.nom, code: o.code, badgeVerifie: true, organisationKernelId: contextesTest.nonRelies.includes(fiche[1]) ? null : o.organizationId };
+    return json(res, 200, roles.includes("ADMINISTRATEUR") ? { id: fiche[1], ...resume, etat: "VERIFIEE" } : resume);
   }
   if (req.url === "/api/moi") {
     const institutions = ROLES_INSTITUTIONS[sub] ?? [];

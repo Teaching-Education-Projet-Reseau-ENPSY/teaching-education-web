@@ -18,6 +18,8 @@ export const structure: Dictionnaire["structure"] = {
     piedCredits: "Teaching/Education, ENSPY academic project, networks course."
   },
   campus: {
+    nonRelie: "This campus is not linked to Yowyob yet",
+    nonRelieDetail: "Your classes and resources remain available. Yowyob services (payments, shared files) will be once your institution is linked.",
     navigation: "Campus navigation",
     monCampus: "Your campus",
     espacePriveGenerique: "Private space of your institution: its content is visible only to its members and never appears in the public catalogue.",

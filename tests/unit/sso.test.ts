@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SsoError, startLogin } from "@/kernel/server/yowauth-sso";
 import { jetonsSso } from "@/session/jetons";
 import type { WorkContext } from "@/kernel/server/yowauth-sso";
-import { ConfigurationSsoManquante, choixDuContexte, configSso, contexteDeLInstitution, ecrireAttente, erreurSso, erreurSsoSure, inviteSure, lireAttente, origineWeb } from "@/session/sso";
+import { ConfigurationSsoManquante, choixDuContexte, configSso, contexteDeLInstitution, ecrireAttente, organisationReliee, erreurSso, erreurSsoSure, inviteSure, lireAttente, origineWeb } from "@/session/sso";
 import { dansSecondes, jeton } from "./outils";
 
 const ENV = {
@@ -104,16 +104,18 @@ const contexte = (o: Partial<WorkContext>): WorkContext => ({
 
 describe("contexteDeLInstitution", () => {
   const contextes = [contexte({}), contexte({ organizationId: "org-ensp", organizationCode: "ENSP" })];
-  it("retrouve l'organisation par son identifiant Kernel (administrateur)", () => {
-    expect(contexteDeLInstitution(contextes, { organisationKernelId: "org-ensp", code: "ISL" })?.organizationId).toBe("org-ensp");
+  it("retrouve l'organisation par son identifiant Kernel", () => {
+    expect(contexteDeLInstitution(contextes, { organisationKernelId: "org-ensp" })?.organizationId).toBe("org-ensp");
   });
-  it("sinon par le code de l'institution, sans tenir compte de la casse ni des espaces", () => {
-    expect(contexteDeLInstitution(contextes, { code: " ensp " })?.organizationId).toBe("org-ensp");
+  it("jamais par le code : institution non reliée, aucun contexte", () => {
+    expect(organisationReliee({ organisationKernelId: null })).toBeNull();
+    expect(organisationReliee({ organisationKernelId: "  " })).toBeNull();
+    expect(organisationReliee({})).toBeNull();
+    expect(contexteDeLInstitution(contextes, { organisationKernelId: null })).toBeNull();
   });
   it("organisation inconnue ou non abonnée : aucun contexte", () => {
-    expect(contexteDeLInstitution(contextes, { code: "AUTRE" })).toBeNull();
-    expect(contexteDeLInstitution(contextes, {})).toBeNull();
-    expect(contexteDeLInstitution([contexte({ eligible: false, reason: "NOT_SUBSCRIBED" })], { code: "ISL" })).toBeNull();
+    expect(contexteDeLInstitution(contextes, { organisationKernelId: "org-autre" })).toBeNull();
+    expect(contexteDeLInstitution([contexte({ eligible: false, reason: "NOT_SUBSCRIBED" })], { organisationKernelId: "org-isl" })).toBeNull();
   });
 });
 

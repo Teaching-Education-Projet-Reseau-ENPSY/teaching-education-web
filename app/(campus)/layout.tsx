@@ -1,6 +1,7 @@
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { CoqueCampus } from "@/components/structure/coque-campus";
 import { ErreurAppelApi } from "@/api/erreurs";
+import { institution as lireInstitution } from "@/features/comptes/api-institutions";
 import { MenuCompte } from "@/features/comptes/menu-compte";
 import { ClocheNotifications } from "@/features/plateforme/composants-notifications";
 import { traductions } from "@/i18n/serveur";
@@ -26,9 +27,13 @@ export default async function LayoutCampus({ children }: { children: React.React
   if (!appartenance) redirect("/choix-campus");
 
   const t = await traductions();
+  // Nom, sigle et badge de l'institution, et son lien avec Yowyob. Fiche illisible : libellés génériques.
+  const fiche = await lireInstitution(institutionId).catch(e => { unstable_rethrow(e); return null; });
   return (
     <CoqueCampus
-      institution={{ nom: t.structure.campus.monCampus }}
+      institution={fiche
+        ? { nom: fiche.nom, sigle: fiche.code, verifiee: fiche.badgeVerifie, nonReliee: !fiche.organisationKernelId?.trim() }
+        : { nom: t.structure.campus.monCampus }}
       utilisateur={{ nom: identite.nom, initiales: identite.initiales }}
       roles={appartenance.roles}
       rolesPlateforme={utilisateur.rolesPlateforme}
