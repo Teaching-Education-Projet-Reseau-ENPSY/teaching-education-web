@@ -385,10 +385,105 @@ async function routeAdministrateur(req, res, c, sous, membreId, erreurApi) {
   return undefined;
 }
 
+// ------------------------------------------------------------------ catalogue public (catalogue.yaml, vente.yaml)
+const COURS_OHADA = "88888888-0000-4000-8000-000000000001";
+const COURS_PYTHON = "88888888-0000-4000-8000-000000000002";
+const COURS_SANS_PRIX = "88888888-0000-4000-8000-000000000003";
+const UNITE_APERCU = "99999999-0000-4000-8000-000000000001";
+const UNITE_PAYANTE = "99999999-0000-4000-8000-000000000002";
+const UNITE_LIEN = "99999999-0000-4000-8000-000000000003";
+const FORMATIONS = [
+  { id: COURS_OHADA, diffusion: "PUBLIC_PAYANT", version: 2, titre: "Comptabilité OHADA pour les PME", description: "Tenir la comptabilité d'une petite entreprise selon le SYSCOHADA révisé.", langue: "fr", categorie: "Gestion", niveau: "DEBUTANT", publieeLe: "2026-12-20T08:00:00Z" },
+  { id: COURS_PYTHON, diffusion: "PUBLIC_GRATUIT", version: 1, titre: "Python pour l'analyse de données", description: "Pandas, graphiques et premiers modèles.", langue: "fr", categorie: "Informatique", niveau: "INTERMEDIAIRE", publieeLe: "2026-12-18T08:00:00Z" },
+  { id: COURS_SANS_PRIX, diffusion: "PUBLIC_PAYANT", version: 1, titre: "Business English", description: "Meetings, e-mails and negotiation.", langue: "en", categorie: "Langues", niveau: "AVANCE", publieeLe: "2026-12-15T08:00:00Z" },
+  // De quoi remplir deux pages de 12 dans « Informatique ».
+  ...Array.from({ length: 12 }, (_, i) => ({
+    id: `88888888-0000-4000-8000-${String(100 + i).padStart(12, "0")}`, diffusion: "PUBLIC_GRATUIT", version: 1,
+    titre: `Réseaux, module ${i + 1}`, description: "Série d'initiation aux réseaux.", langue: "fr", categorie: "Informatique",
+    niveau: "DEBUTANT", publieeLe: `2026-11-${String(28 - i).padStart(2, "0")}T08:00:00Z`
+  }))
+];
+const FICHES = {
+  [COURS_OHADA]: [
+    { id: "s-1", titre: "Les bases", ordre: 1, unites: [
+      { id: UNITE_APERCU, titre: "Qu'est-ce que le SYSCOHADA ?", ordre: 1, type: "TEXTE", obligatoire: true, apercu: true, nombreElements: null },
+      { id: UNITE_PAYANTE, titre: "Le plan de comptes", ordre: 2, type: "VIDEO", obligatoire: true, apercu: false, nombreElements: null }
+    ] },
+    { id: "s-2", titre: "Pour aller plus loin", ordre: 2, unites: [
+      { id: UNITE_LIEN, titre: "Ressources officielles", ordre: 1, type: "LIEN", obligatoire: false, apercu: true, nombreElements: null },
+      { id: "99999999-0000-4000-8000-000000000004", titre: "Quiz final", ordre: 2, type: "QUIZ", obligatoire: true, apercu: false, nombreElements: 10 }
+    ] }
+  ]
+};
+const APERCUS = {
+  [UNITE_APERCU]: { titre: "Qu'est-ce que le SYSCOHADA ?", type: "TEXTE", texte: "Le Système comptable OHADA s'applique dans les dix-sept États membres.", url: null, lienLecture: null },
+  [UNITE_LIEN]: { titre: "Ressources officielles", type: "LIEN", texte: null, url: "https://www.ohada.org/", lienLecture: null }
+};
+const OFFRES = {
+  [COURS_OHADA]: { coursId: COURS_OHADA, vendeurId: "u-vendeur", enVente: true, version: 2, prixComplet: 15000, sommePrixBase: 18000, modeVente: "MIXTE", apercus: [UNITE_APERCU, UNITE_LIEN], unites: [], majLe: "2026-12-20T08:00:00Z" },
+  [COURS_SANS_PRIX]: { coursId: COURS_SANS_PRIX, vendeurId: "u-vendeur", enVente: false, version: 1, prixComplet: null, sommePrixBase: null, modeVente: null, apercus: [], unites: [], majLe: null }
+};
+const sansAccents = v => v.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
+/** Routes publiques, sans jeton (security: []). true : réponse envoyée. */
+function routePublique(req, res, erreurApi) {
+  const url = new URL(req.url, "http://api");
+  const ecart = raison => { violations.push({ chemin: req.url, contrat: "catalogue.yaml", raison }); erreurApi(400, "REQUETE_INVALIDE", raison); return true; };
+  if (req.headers.authorization) violations.push({ chemin: req.url, raison: "jeton envoyé à une route publique" });
+  if (url.pathname === "/api/public/catalogue/cours") {
+    const p = url.searchParams;
+    const permis = ["q", "langue", "diffusion", "categorie", "niveau", "auteur", "page", "taille"];
+    if ([...p.keys()].some(k => !permis.includes(k))) return ecart("paramètre hors contrat");
+    if (p.has("niveau") && !["DEBUTANT", "INTERMEDIAIRE", "AVANCE"].includes(p.get("niveau"))) return ecart("niveau");
+    if (p.has("diffusion") && !["PUBLIC_GRATUIT", "PUBLIC_PAYANT"].includes(p.get("diffusion"))) return ecart("diffusion");
+    if (p.has("langue") && !/^[a-z]{2}$/.test(p.get("langue"))) return ecart("langue");
+    if ((p.get("q") ?? "").length > 200) return ecart("q");
+    const mots = sansAccents(p.get("q") ?? "").split(/\s+/).filter(Boolean);
+    const trouvees = FORMATIONS.filter(f => {
+      const texte = sansAccents(`${f.titre} ${f.description} ${f.categorie ?? ""}`);
+      return mots.every(m => texte.includes(m))
+        && (!p.get("categorie") || sansAccents(f.categorie ?? "") === sansAccents(p.get("categorie")))
+        && (!p.get("niveau") || f.niveau === p.get("niveau"))
+        && (!p.get("langue") || f.langue === p.get("langue"))
+        && (!p.get("diffusion") || f.diffusion === p.get("diffusion"));
+    }).sort((a, b) => b.publieeLe.localeCompare(a.publieeLe));
+    const page = Number(p.get("page") ?? 0), taille = Number(p.get("taille") ?? 20);
+    json(res, 200, { elements: trouvees.slice(page * taille, page * taille + taille), page, taille, total: trouvees.length, pages: Math.ceil(trouvees.length / taille) });
+    return true;
+  }
+  if (url.pathname === "/api/public/catalogue/categories") {
+    const n = {};
+    for (const f of FORMATIONS) n[f.categorie] = (n[f.categorie] ?? 0) + 1;
+    json(res, 200, Object.entries(n).map(([categorie, formations]) => ({ categorie, formations })).sort((a, b) => b.formations - a.formations));
+    return true;
+  }
+  let m = url.pathname.match(/^\/api\/public\/catalogue\/cours\/([^/]+)(?:\/unites\/([^/]+)\/apercu)?$/);
+  if (m) {
+    const f = FORMATIONS.find(x => x.id === m[1]);
+    if (!f) { erreurApi(404, "RESSOURCE_INTROUVABLE", "Cours introuvable."); return true; }
+    if (!m[2]) { json(res, 200, { ...f, sections: FICHES[f.id] ?? [] }); return true; }
+    const a = APERCUS[m[2]];
+    if (!a || !(FICHES[f.id] ?? []).some(s => s.unites.some(u => u.id === m[2] && u.apercu))) { erreurApi(404, "RESSOURCE_INTROUVABLE", "Aperçu introuvable."); return true; }
+    json(res, 200, { uniteId: m[2], ...a });
+    return true;
+  }
+  m = url.pathname.match(/^\/api\/public\/vente\/cours\/([^/]+)\/offre$/);
+  if (m) {
+    if (!OFFRES[m[1]]) { erreurApi(404, "COURS_INTROUVABLE", "Cours introuvable."); return true; }
+    json(res, 200, OFFRES[m[1]]);
+    return true;
+  }
+  erreurApi(404, "RESSOURCE_INTROUVABLE", "Introuvable.");
+  return true;
+}
+
 // ------------------------------------------------------------------ fausse API (contrat socle.yaml)
 http.createServer(async (req, res) => {
   const auth = req.headers.authorization ?? "";
   journal.push({ service: "api", chemin: req.url, institution: req.headers["x-institution-id"] ?? null, jeton: auth.startsWith("Bearer ") });
+  if (req.url.startsWith("/api/public/")) {
+    const erreurPublique = (status, code, message) => json(res, status, { success: false, status, error: code, code, message, timestamp: new Date().toISOString() });
+    return void routePublique(req, res, erreurPublique);
+  }
   let sub = null;
   try { sub = JSON.parse(Buffer.from(auth.split(".")[1] ?? "", "base64url").toString()).sub; } catch { /* jeton absent */ }
   if (!sub) return json(res, 401, { success: false, status: 401, error: "Unauthorized", code: "NON_AUTHENTIFIE", message: "Jeton absent.", timestamp: new Date().toISOString() });

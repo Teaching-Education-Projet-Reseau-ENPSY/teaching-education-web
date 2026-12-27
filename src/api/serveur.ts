@@ -27,12 +27,17 @@ export async function appelApi<T>(chemin: string, options: {
    * alors ouverte : un refus COMPTE_SUPPRIME / COMPTE_SUSPENDU est levé tel quel, à l'appelant de le traiter.
    */
   jeton?: string;
+  /**
+   * Route publique (/api/public/…) : ni jeton ni institution. Le catalogue est le même pour un
+   * visiteur et pour un compte connecté, et un refus n'y ferme jamais la session.
+   */
+  anonyme?: boolean;
 }): Promise<T> {
   const magasin = await cookies();
-  const jeton = options.jeton ?? magasin.get(COOKIE_ACCES)?.value;
+  const jeton = options.anonyme ? undefined : options.jeton ?? magasin.get(COOKIE_ACCES)?.value;
   const entetes = new Headers({ Accept: "application/json" });
   if (jeton) entetes.set("Authorization", `Bearer ${jeton}`);
-  if (options.institution) {
+  if (options.institution && !options.anonyme) {
     const institution = magasin.get(COOKIE_INSTITUTION)?.value;
     if (institution) entetes.set("X-Institution-Id", institution);
   }
@@ -47,7 +52,7 @@ export async function appelApi<T>(chemin: string, options: {
   });
   if (!reponse.ok) {
     const erreur = await lireErreur(reponse);
-    const motif = options.jeton === undefined ? motifFermeture(erreur) : null;
+    const motif = options.jeton === undefined && !options.anonyme ? motifFermeture(erreur) : null;
     if (motif) redirect(cheminFermeture(motif));
     throw erreur;
   }
