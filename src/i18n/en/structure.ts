@@ -27,6 +27,7 @@ export const structure: Dictionnaire["structure"] = {
     mesClasses: "My classes",
     devoirs: "Assignments",
     mesNotes: "My grades",
+    classesEnseignees: "Classes I teach",
     depotsACorriger: "Submissions to grade",
     saisieNotes: "Grade entry",
     tableauDeBord: "Dashboard",

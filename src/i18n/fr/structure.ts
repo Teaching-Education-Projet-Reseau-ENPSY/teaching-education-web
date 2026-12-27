@@ -25,6 +25,7 @@ export const structure = {
     mesClasses: "Mes classes",
     devoirs: "Devoirs",
     mesNotes: "Mes notes",
+    classesEnseignees: "Classes enseignées",
     depotsACorriger: "Dépôts à corriger",
     saisieNotes: "Saisie des notes",
     tableauDeBord: "Tableau de bord",

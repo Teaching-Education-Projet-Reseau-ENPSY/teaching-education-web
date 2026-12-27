@@ -56,3 +56,39 @@ export function classe(classeId: string) {
 export function ressourcesDe(classeId: string) {
   return appelApi(`/api/campus/classes/${encodeURIComponent(classeId)}/ressources?page=0&taille=100`, { schema: page(Ressource), institution: true });
 }
+
+// ------------------------------------------------------------------ formateur affecté à la classe
+// L'API vérifie l'affectation (RessourceClasseService.verifierEditionClasse) : 403 ACCES_REFUSE
+// pour un formateur qui n'est pas affecté à la classe. Elle lui renvoie toutes les ressources,
+// brouillons compris.
+
+export const RoleClasse = z.enum(["FORMATEUR", "ETUDIANT", "TUTEUR"]);
+export const MembreClasse = z.object({
+  id: z.string(),
+  classeId: z.string(),
+  utilisateurId: z.string(),
+  role: RoleClasse,
+  creeLe: z.string().optional()
+});
+export type MembreClasse = z.infer<typeof MembreClasse>;
+
+/** Corps de CreerRessourceRequete (campus.yaml). Le fichier joint viendra avec la façade fichiers (M9). */
+export type NouvelleRessource = { titre: string; type: TypeRessource; echeance?: string };
+
+const chemin = (classeId: string) => `/api/campus/classes/${encodeURIComponent(classeId)}`;
+
+export function membresDe(classeId: string) {
+  return appelApi(`${chemin(classeId)}/membres`, { schema: z.array(MembreClasse), institution: true });
+}
+
+export function creerRessource(classeId: string, ressource: NouvelleRessource) {
+  return appelApi(`${chemin(classeId)}/ressources`, { methode: "POST", corps: ressource, schema: Ressource, institution: true });
+}
+
+export function publierRessource(classeId: string, ressourceId: string) {
+  return appelApi(`${chemin(classeId)}/ressources/${encodeURIComponent(ressourceId)}/publication`, { methode: "PATCH", schema: Ressource, institution: true });
+}
+
+export function supprimerRessource(classeId: string, ressourceId: string) {
+  return appelApi(`${chemin(classeId)}/ressources/${encodeURIComponent(ressourceId)}`, { methode: "DELETE", schema: z.undefined(), institution: true });
+}

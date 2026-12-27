@@ -54,6 +54,7 @@ const COMPTES_PORTAIL = [
   { libelle: "nouveau@exemple.cm", sub: "u-nouveau", email: "nouveau@exemple.cm" },
   { libelle: "vendeur@exemple.cm", sub: "u-vendeur", email: "vendeur@exemple.cm" },
   { libelle: "campus@exemple.cm", sub: "u-campus", email: "campus@exemple.cm", organisation: "org-isl" },
+  { libelle: "formateur@exemple.cm", sub: "u-formateur", email: "formateur@exemple.cm", organisation: "org-isl" },
   { libelle: "multi@exemple.cm", sub: "u-multi", email: "multi@exemple.cm", organisation: "org-isl" },
   { libelle: "homonyme@exemple.cm (ISL)", sub: "u-hom-isl", email: "homonyme@exemple.cm", organisation: "org-isl" },
   { libelle: "homonyme@exemple.cm (ENSP)", sub: "u-hom-ensp", email: "homonyme@exemple.cm", organisation: "org-ensp" }
@@ -113,7 +114,7 @@ http.createServer(async (req, res) => {
   if (chemin === "/_test/journal") return json(res, 200, { journal, violations });
   if (chemin === "/_test/duree-jeton") { dureeJeton = corps.secondes; return json(res, 200, {}); }
   if (chemin === "/_test/etat-compte") { if (corps.code) comptesFermes.set(corps.sub, corps.code); else comptesFermes.delete(corps.sub); return json(res, 200, {}); }
-  if (chemin === "/_test/reinitialiser") { journal.length = 0; violations.length = 0; dureeJeton = 3600; codes.clear(); comptesFermes.clear(); consentementsInitiaux(); return json(res, 200, {}); }
+  if (chemin === "/_test/reinitialiser") { journal.length = 0; violations.length = 0; dureeJeton = 3600; codes.clear(); comptesFermes.clear(); consentementsInitiaux(); ressourcesInitiales(); return json(res, 200, {}); }
 
   journal.push({ service: "kernel", chemin, cleApi: req.headers["x-api-key"] ?? null, tenant: req.headers["x-tenant-id"] ?? null });
   if (chemin === "/oauth2/token" && req.method === "POST") return echangerCode(req, res, brut);
@@ -173,17 +174,30 @@ http.createServer((req, res) => {
 // Classes virtuelles (contrat campus.yaml). u-campus et u-hom-isl sont étudiants de l'ISL.
 const ETUDIANTS_ISL = ["u-campus", "u-hom-isl"];
 const CLASSES = [
-  { id: "c-reseaux", institutionId: INSTITUTION_1, nom: "Réseaux IP", anneeAcademique: "2026-2027", archivee: false, membres: ETUDIANTS_ISL },
-  { id: "c-archive", institutionId: INSTITUTION_1, nom: "Algorithmique", anneeAcademique: "2025-2026", archivee: true, membres: ETUDIANTS_ISL },
-  { id: "c-retire", institutionId: INSTITUTION_1, nom: "Compilation", anneeAcademique: "2026-2027", archivee: false, membres: [] },
-  { id: "c-ensp", institutionId: INSTITUTION_2, nom: "Électronique", anneeAcademique: "2026-2027", archivee: false, membres: ["u-hom-ensp"] }
+  { id: "c-reseaux", institutionId: INSTITUTION_1, nom: "Réseaux IP", anneeAcademique: "2026-2027", archivee: false, membres: ETUDIANTS_ISL, formateurs: ["u-formateur"] },
+  { id: "c-archive", institutionId: INSTITUTION_1, nom: "Algorithmique", anneeAcademique: "2025-2026", archivee: true, membres: ETUDIANTS_ISL, formateurs: ["u-formateur"] },
+  { id: "c-retire", institutionId: INSTITUTION_1, nom: "Compilation", anneeAcademique: "2026-2027", archivee: false, membres: [], formateurs: [] },
+  { id: "c-ensp", institutionId: INSTITUTION_2, nom: "Électronique", anneeAcademique: "2026-2027", archivee: false, membres: ["u-hom-ensp"], formateurs: [] }
 ];
 const vueClasse = c => ({ id: c.id, nom: c.nom, anneeAcademique: c.anneeAcademique, archivee: c.archivee, programmeId: null, matiereId: null, creeLe: "2026-09-01T08:00:00Z" });
-const RESSOURCES = [
+const RESSOURCES_INITIALES = [
   { id: "r-1", classeId: "c-reseaux", titre: "Adressage IPv4", type: "FICHE_DE_COURS", etat: "PUBLIEE", version: 1, echeance: null, fichierId: "f-1", creeLe: "2026-12-01T08:00:00Z" },
   { id: "r-2", classeId: "c-reseaux", titre: "TD 3 : sous-réseaux", type: "TD", etat: "PUBLIEE", version: 2, echeance: "2026-12-20", fichierId: "f-2", creeLe: "2026-12-05T08:00:00Z" },
   { id: "r-3", classeId: "c-reseaux", titre: "Brouillon du formateur", type: "QUIZ", etat: "BROUILLON", version: 1, echeance: null, fichierId: null, creeLe: "2026-12-06T08:00:00Z" }
 ];
+const RESSOURCES = [];
+function ressourcesInitiales() { RESSOURCES.length = 0; RESSOURCES.push(...RESSOURCES_INITIALES.map(r => ({ ...r }))); }
+ressourcesInitiales();
+const TYPES_RESSOURCE = ["FICHE_DE_COURS", "TD", "QUIZ"];
+/** Corps de CreerRessourceRequete (campus.yaml) : titre et type requis, échéance au format date. */
+function ecartRessource(corps) {
+  const permis = ["titre", "type", "echeance", "fichierId"];
+  if (Object.keys(corps).some(k => !permis.includes(k))) return "champ hors contrat";
+  if (typeof corps.titre !== "string" || !corps.titre.trim() || corps.titre.length > 255) return "titre";
+  if (!TYPES_RESSOURCE.includes(corps.type)) return "type";
+  if (corps.echeance !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(corps.echeance)) return "echeance";
+  return null;
+}
 
 // ------------------------------------------------------------------ fausse API (contrat socle.yaml)
 http.createServer(async (req, res) => {
@@ -239,21 +253,50 @@ http.createServer(async (req, res) => {
     if (!institution) return erreurApi(400, "INSTITUTION_REQUISE", "En-tête X-Institution-Id requis.");
     const chemin = req.url.split("?")[0];
     const page = elements => json(res, 200, { elements, page: 0, taille: 100, total: elements.length, pages: 1 });
-    if (chemin === "/api/campus/classes") {
-      return page(CLASSES.filter(c => c.institutionId === institution && c.membres.includes(sub)).map(vueClasse));
+    if (chemin === "/api/campus/classes" && req.method === "GET") {
+      return page(CLASSES.filter(c => c.institutionId === institution && (c.membres.includes(sub) || c.formateurs.includes(sub))).map(vueClasse));
     }
-    const m = chemin.match(/^\/api\/campus\/classes\/([^/]+)(\/ressources)?$/);
+    // Comme ClasseVirtuelleService et RessourceClasseService : 404 hors institution, 403 hors classe ;
+    // le formateur affecté voit toutes les ressources et les modifie, l'étudiant ne voit que les publiées.
+    const m = chemin.match(/^\/api\/campus\/classes\/([^/]+)(?:\/(ressources|membres)(?:\/([^/]+)(\/publication)?)?)?$/);
     if (m) {
-      const c = CLASSES.find(x => x.id === m[1] && x.institutionId === institution);
+      const [, classeId, sous, ressourceId, publication] = m;
+      const c = CLASSES.find(x => x.id === classeId && x.institutionId === institution);
       if (!c) return erreurApi(404, "RESSOURCE_INTROUVABLE", "Classe introuvable.");
-      if (!c.membres.includes(sub)) return erreurApi(403, "ACCES_REFUSE", "Vous n'êtes pas affecté ou membre de cette classe virtuelle.");
-      return m[2] ? page(RESSOURCES.filter(r => r.classeId === c.id && r.etat === "PUBLIEE")) : json(res, 200, vueClasse(c));
+      const formateur = c.formateurs.includes(sub);
+      if (!formateur && !c.membres.includes(sub)) return erreurApi(403, "ACCES_REFUSE", "Vous n'êtes pas affecté ou membre de cette classe virtuelle.");
+      if (!sous && req.method === "GET") return json(res, 200, vueClasse(c));
+      if (sous === "membres" && !ressourceId && req.method === "GET") {
+        return json(res, 200, [
+          ...c.formateurs.map(u => ({ id: `m-${c.id}-${u}`, classeId: c.id, utilisateurId: u, role: "FORMATEUR", creeLe: "2026-09-01T08:00:00Z" })),
+          ...c.membres.map(u => ({ id: `m-${c.id}-${u}`, classeId: c.id, utilisateurId: u, role: "ETUDIANT", creeLe: "2026-09-01T08:00:00Z" }))
+        ]);
+      }
+      if (sous === "ressources" && !ressourceId && req.method === "GET") {
+        return page(RESSOURCES.filter(r => r.classeId === c.id && (formateur || r.etat === "PUBLIEE")));
+      }
+      if (sous === "ressources") {
+        if (!formateur) return erreurApi(403, "ACCES_REFUSE", "Vous n'êtes pas affecté comme formateur sur cette classe.");
+        if (!ressourceId && req.method === "POST") {
+          const corps = enJson(await lireBrut(req));
+          const ecart = ecartRessource(corps);
+          if (ecart) { violations.push({ chemin: req.url, contrat: "campus.yaml", corps, ecart }); return erreurApi(400, "REQUETE_INVALIDE", "Corps non conforme."); }
+          const r = { id: `r-${RESSOURCES.length + 1}-${Date.now()}`, classeId: c.id, titre: corps.titre, type: corps.type, etat: "BROUILLON", version: 1, echeance: corps.echeance ?? null, fichierId: corps.fichierId ?? null, creeLe: new Date().toISOString() };
+          RESSOURCES.push(r);
+          return json(res, 201, r);
+        }
+        const r = RESSOURCES.find(x => x.id === ressourceId && x.classeId === c.id);
+        if (!r) return erreurApi(404, "RESSOURCE_INTROUVABLE", "Ressource pédagogique introuvable.");
+        if (publication && req.method === "PATCH") { r.etat = "PUBLIEE"; return json(res, 200, r); }
+        if (!publication && req.method === "DELETE") { RESSOURCES.splice(RESSOURCES.indexOf(r), 1); res.writeHead(204); return res.end(); }
+      }
     }
   }
   if (req.url === "/api/moi") {
     const institutions = {
       "u-public": [],
       "u-campus": [{ institutionId: INSTITUTION_1, roles: ["ETUDIANT"] }],
+      "u-formateur": [{ institutionId: INSTITUTION_1, roles: ["FORMATEUR"] }],
       "u-multi": [{ institutionId: INSTITUTION_1, roles: ["FORMATEUR"] }, { institutionId: INSTITUTION_2, roles: ["ADMINISTRATEUR"] }],
       "u-hom-isl": [{ institutionId: INSTITUTION_1, roles: ["ETUDIANT"] }],
       "u-hom-ensp": [{ institutionId: INSTITUTION_2, roles: ["ADMINISTRATEUR"] }]

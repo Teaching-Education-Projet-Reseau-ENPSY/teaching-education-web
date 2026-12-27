@@ -27,6 +27,52 @@ export const campus = {
     plusMembre: "Vous ne faites plus partie de cette classe",
     plusMembreDetail: "Votre institution vous en a retiré. Ses ressources ne vous sont plus accessibles."
   },
+  formateur: {
+    classesTitre: "Classes enseignées",
+    classesDescription: "Les classes virtuelles où votre institution vous a affecté comme formateur.",
+    aucuneClasse: "Aucune classe affectée",
+    aucuneClasseDetail: "L'administrateur de votre institution vous affectera à vos classes : elles apparaîtront ici.",
+    classeDescription: (annee: string) => `Année ${annee}. Préparez vos ressources en brouillon, puis publiez-les pour vos étudiants.`,
+    membres: (formateurs: number, etudiants: number) =>
+      `${etudiants} étudiant${etudiants > 1 ? "s" : ""}, ${formateurs} formateur${formateurs > 1 ? "s" : ""}`,
+    archivee: "Classe archivée : consultation seule, plus aucune ressource ne peut y être ajoutée ni publiée.",
+    nonAffecte: "Vous n'êtes pas affecté à cette classe",
+    nonAffecteDetail: "Seuls les formateurs affectés par l'administrateur peuvent gérer ses ressources.",
+    ressources: "Ressources",
+    aucuneRessource: "Aucune ressource pour l'instant",
+    aucuneRessourceDetail: "Ajoutez une fiche de cours, un TD ou un quiz : il restera en brouillon jusqu'à sa publication.",
+    etats: { BROUILLON: "Brouillon", PUBLIEE: "Publiée", ARCHIVEE: "Archivée" },
+    creeeLe: (date: string) => `créée le ${date}`,
+    ajout: {
+      titre: "Ajouter une ressource",
+      champTitre: "Titre",
+      champType: "Type",
+      choisirType: "Choisir un type",
+      champEcheance: "Date limite (facultatif)",
+      aideEcheance: "Pour un TD ou un quiz : affichée aux étudiants.",
+      fichier: "Le fichier joint arrivera avec le dépôt de fichiers. Pour l'instant, la ressource n'a qu'un titre, un type et une date limite.",
+      bouton: "Ajouter en brouillon",
+      enCours: "Ajout…",
+      ajoutee: (titre: string) => `« ${titre} » est ajoutée en brouillon. Publiez-la pour que vos étudiants la voient.`,
+      erreurs: {
+        titre: "Indiquez un titre de 255 caractères au plus.",
+        type: "Choisissez le type de la ressource.",
+        echeance: "La date limite n'est pas une date valide."
+      }
+    },
+    publier: "Publier",
+    publication: "Publication…",
+    supprimer: "Supprimer",
+    confirmerSuppression: "Confirmer la suppression",
+    annuler: "Annuler",
+    suppressionEnCours: "Suppression…",
+    questionSuppression: (titre: string) => `Supprimer « ${titre} » ? Les étudiants ne la verront plus.`,
+    refus: {
+      nonAffecte: "Vous n'êtes plus affecté à cette classe : rien n'a été modifié.",
+      introuvable: "Cette ressource n'existe plus. Rechargez la page.",
+      indisponible: "L'opération n'a pas pu être enregistrée. Réessayez dans un instant."
+    }
+  },
   types: {
     FICHE_DE_COURS: "Fiche de cours",
     TD: "TD",

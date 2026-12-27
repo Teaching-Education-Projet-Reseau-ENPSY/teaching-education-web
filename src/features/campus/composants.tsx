@@ -10,7 +10,8 @@ type T = Dictionnaire["campus"];
 const ICONES: Record<TypeRessource, React.ElementType> = { FICHE_DE_COURS: FileText, TD: NotebookPen, QUIZ: ListChecks };
 
 /** Classes actives en cartes cliquables, puis les classes archivées (consultation seule). */
-export function ListeClasses({ classes, t }: { classes: readonly Classe[]; t: T }) {
+/** `base` : espace de destination des liens (étudiant /campus/classes, formateur /campus/formateur/classes). */
+export function ListeClasses({ classes, t, base = "/campus/classes" }: { classes: readonly Classe[]; t: T; base?: string }) {
   const actives = classes.filter(c => !c.archivee);
   const archivees = classes.filter(c => c.archivee);
   return (
@@ -19,7 +20,7 @@ export function ListeClasses({ classes, t }: { classes: readonly Classe[]; t: T 
         {actives.map(c => (
           <li key={c.id} className="relative rounded-[var(--radius-sheet)] border border-line bg-surface p-5 hover:border-indigo">
             <h2 className="font-heading text-xl font-semibold">
-              <Link href={`/campus/classes/${c.id}`} className="after:absolute after:inset-0">{c.nom}</Link>
+              <Link href={`${base}/${c.id}`} className="after:absolute after:inset-0">{c.nom}</Link>
             </h2>
             <p className="mt-1 text-sm text-ink-2">{t.classes.annee(c.anneeAcademique)}</p>
           </li>
@@ -33,7 +34,7 @@ export function ListeClasses({ classes, t }: { classes: readonly Classe[]; t: T 
           <ul className="mt-3 space-y-2">
             {archivees.map(c => (
               <li key={c.id} className="text-sm">
-                <Link href={`/campus/classes/${c.id}`} className="font-medium hover:underline">{c.nom}</Link>
+                <Link href={`${base}/${c.id}`} className="font-medium hover:underline">{c.nom}</Link>
                 <span className="text-ink-2">, {c.anneeAcademique} : {t.classes.consultationSeule}</span>
               </li>
             ))}
@@ -49,23 +50,32 @@ export function ListeClasses({ classes, t }: { classes: readonly Classe[]; t: T 
  * aux membres de la classe (façade fichiers de M9, ouvrirApresControle par M4) : le bouton est
  * remplacé par une mention en attendant.
  */
-export function ListeRessources({ ressources, t, formatDate }: { ressources: readonly Ressource[]; t: T; formatDate: (iso: string) => string }) {
+export function ListeRessources({ ressources, t, formatDate, formateur = false, actions }: {
+  ressources: readonly Ressource[]; t: T; formatDate: (iso: string) => string;
+  /** Vue du formateur : état de chaque ressource (brouillon, publiée) et date de création. */
+  formateur?: boolean;
+  actions?: (r: Ressource) => React.ReactNode;
+}) {
   const triees = [...ressources].sort((a, b) => (b.creeLe ?? "").localeCompare(a.creeLe ?? ""));
   return (
     <ul className="space-y-3">
       {triees.map(r => {
         const Icone = ICONES[r.type];
-        const details = [t.types[r.type], r.version > 1 ? t.classe.version(r.version) : null, r.creeLe ? t.classe.publieeLe(formatDate(r.creeLe)) : null].filter(Boolean).join(", ");
+        const details = [t.types[r.type], r.version > 1 ? t.classe.version(r.version) : null, r.creeLe ? (formateur ? t.formateur.creeeLe : t.classe.publieeLe)(formatDate(r.creeLe)) : null].filter(Boolean).join(", ");
         return (
           <li key={r.id}>
             <Panneau as="article" aria-label={r.titre} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:p-5">
               <Icone className="size-7 shrink-0 text-indigo" aria-hidden />
               <div className="min-w-0 flex-1">
-                <h2 className="font-semibold">{r.titre}</h2>
+                <h2 className="flex flex-wrap items-center gap-2 font-semibold">
+                  {r.titre}
+                  {formateur && <Pastille ton={r.etat === "PUBLIEE" ? "kola" : "neutre"}>{t.formateur.etats[r.etat]}</Pastille>}
+                </h2>
                 <p className="text-sm text-ink-2">{details}</p>
                 {r.echeance && <Pastille ton="ochre" icone={CalendarClock} className="mt-2">{t.classe.aRendre(formatDate(r.echeance))}</Pastille>}
               </div>
               {r.fichierId && <p className="text-xs text-ink-2 sm:max-w-40 sm:text-right">{t.classe.fichierBientot}</p>}
+              {actions?.(r)}
             </Panneau>
           </li>
         );
