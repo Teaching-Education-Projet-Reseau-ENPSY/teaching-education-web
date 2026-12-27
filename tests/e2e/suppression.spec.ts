@@ -55,3 +55,19 @@ test("compte campus : pas de suppression ici, ses données relèvent de l'instit
   await expect(page.getByRole("region", { name: "Identité" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Supprimer mon compte" })).toHaveCount(0);
 });
+
+test("avant de confirmer, l'utilisateur lit que son compte Yowyob ne pourra plus servir ici", async ({ page }) => {
+  await ouvrirProfil(page, "awa@exemple.cm");
+  const champ = page.getByRole("region", { name: "Supprimer mon compte" }).getByLabel(/Pour confirmer, saisissez SUPPRIMER/);
+  await expect(champ).toHaveAccessibleDescription(
+    "Votre compte Yowyob ne pourra plus être utilisé sur Teaching/Education : pour revenir, vous devrez créer un nouveau compte Yowyob.");
+});
+
+test("page d'aide publique : la suppression est définitive, il faut un nouveau compte Yowyob pour revenir", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("contentinfo").getByRole("link", { name: "Aide" }).click();
+  await expect(page).toHaveURL("/aide");
+  const section = page.getByRole("region", { name: "Supprimer mon compte" });
+  await expect(section).toContainText("La suppression de votre compte est définitive. Votre compte Yowyob ne pourra plus être utilisé sur Teaching/Education ; pour revenir, vous devrez créer un nouveau compte Yowyob.");
+  await expect(page.getByRole("region", { name: "Exporter mes données" })).toBeVisible();
+});

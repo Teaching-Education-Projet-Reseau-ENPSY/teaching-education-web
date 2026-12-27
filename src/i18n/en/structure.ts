@@ -13,6 +13,7 @@ export const structure: Dictionnaire["structure"] = {
     menu: "Menu",
     ouvrirMenu: "Open menu",
     piedDescription: "Courses by the unit, private campuses for institutions, verifiable documents. Mobile Money payment, prices in FCFA.",
+    aide: "Help",
     piedMarche: "Marketplace",
     piedCredits: "Teaching/Education, ENSPY academic project, networks course."
   },

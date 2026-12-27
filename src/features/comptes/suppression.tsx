@@ -19,7 +19,7 @@ export function FormulaireSuppression({ motConfirmation }: { motConfirmation: st
         {s.champ(motConfirmation)}
         <Input name="confirmation" autoComplete="off" spellCheck={false} required className="h-11"
           aria-invalid={etat?.erreur === "confirmation" ? true : undefined} aria-describedby="aide-suppression" />
-        <span id="aide-suppression" className="block text-xs font-normal text-ink-2">{s.aide}</span>
+        <span id="aide-suppression" className="block text-sm font-medium text-hibiscus">{s.aide}</span>
       </label>
       {etat?.erreur && <p role="alert" className="text-sm text-hibiscus">{s.erreurs[etat.erreur]}</p>}
       <Button type="submit" variant="destructive" disabled={enCours} className="h-11">

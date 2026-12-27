@@ -24,6 +24,7 @@ test("compte supprimé pendant la session : la page suivante ferme la session et
   await page.reload();
   await expect(page).toHaveURL("/compte-supprime");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ce compte a été supprimé");
+  await expect(page.getByRole("main")).toContainText("pour revenir, créez un nouveau compte Yowyob");
   const j = await sessionFermee(page);
   expect(j.find(e => e.service === "portail" && e.chemin === "/logout")?.retour).toBe("http://localhost:3107/compte-supprime");
 });

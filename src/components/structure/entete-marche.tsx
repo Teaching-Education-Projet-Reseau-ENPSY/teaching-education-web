@@ -80,6 +80,7 @@ export function PiedMarche() {
           <Link href="/catalogue" className="block text-white/75 hover:text-white">{m.catalogue}</Link>
           <Link href="/verifier" className="block text-white/75 hover:text-white">{m.verifier}</Link>
           <Link href="/vendeur" className="block text-white/75 hover:text-white">{m.vendre}</Link>
+          <Link href="/aide" className="block text-white/75 hover:text-white">{m.aide}</Link>
         </div>
       </div>
       <div className="border-t border-white/15">

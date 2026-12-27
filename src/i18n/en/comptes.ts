@@ -56,7 +56,7 @@ export const comptes: Dictionnaire["comptes"] = {
       "If a payout of your earnings is in progress, deletion waits until it is closed."
     ],
     champ: (mot: string) => `To confirm, type ${mot}`,
-    aide: "Your Yowyob account itself is not deleted: only your Teaching/Education account is.",
+    aide: "Your Yowyob account can no longer be used on Teaching/Education: to come back, you will need to create a new Yowyob account.",
     bouton: "Permanently delete my account",
     enCours: "Deleting…",
     differeeEtat: "Deletion pending",
@@ -98,10 +98,45 @@ export const comptes: Dictionnaire["comptes"] = {
       indisponible: "The download could not be completed. Please try again in a moment."
     }
   },
+  aide: {
+    titre: "Help",
+    description: "Answers to the most frequent questions about your account.",
+    sections: [
+      {
+        titre: "Signing in",
+        texte: [
+          "Teaching/Education uses your Yowyob account: signing in, creating an account, your password and two-factor authentication are handled on Yowyob, never on Teaching/Education.",
+          "If you are a member of an institution, choose your campus after signing in to find your classes."
+        ]
+      },
+      {
+        titre: "Exporting my data",
+        texte: [
+          "From your profile, under “My data”, request a copy of the data Teaching/Education keeps about your account. The archive is ready in a few moments and stays available for 7 days.",
+          "Your identity (name, email, password) is managed by Yowyob: export it from your Yowyob account."
+        ]
+      },
+      {
+        titre: "Deleting my account",
+        texte: [
+          "Deleting your account is permanent. Your Yowyob account can no longer be used on Teaching/Education; to come back, you will need to create a new Yowyob account.",
+          "From your profile, under “Delete my account”, type the requested word to confirm. If a payout of your earnings is in progress, the deletion waits until it is closed.",
+          "Your orders, invoices and certificates are kept, without your personal data."
+        ]
+      },
+      {
+        titre: "Campus accounts",
+        texte: [
+          "The data of an institution member belongs to their institution: to export it or delete the account, contact your campus administrator."
+        ]
+      }
+    ],
+    profil: "Open my profile"
+  },
   fermeture: {
     supprime: {
       titre: "This account has been deleted",
-      texte: "You have been signed out. Your orders, invoices and certificates are kept without your personal data. This account can no longer be used on Teaching/Education."
+      texte: "You have been signed out. Your orders, invoices and certificates are kept without your personal data. This Yowyob account can no longer be used on Teaching/Education: to come back, create a new Yowyob account."
     },
     suspendu: {
       titre: "This account is suspended",
