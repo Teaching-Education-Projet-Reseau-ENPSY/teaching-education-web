@@ -1,7 +1,10 @@
-// Copie conforme, sans modification, du module publié par Yowyob :
-// https://auth-dev.yowyob.com/sdk/yowauth-sso.txt (téléchargé le 23/12/2026,
-// sha256 89b815617dfb0092a4730bd59c36e11e5dadcab46e65fa9bbda795d5016ea889).
-// Pour le mettre à jour : retélécharger le fichier et le recopier en entier sous ces lignes.
+// Module publié par Yowyob : https://auth-dev.yowyob.com/sdk/yowauth-sso.txt (téléchargé le
+// 23/12/2026, sha256 89b815617dfb0092a4730bd59c36e11e5dadcab46e65fa9bbda795d5016ea889).
+// Écarts avec la version publiée (revue M1 de la PR #16), à reporter à chaque mise à jour :
+//   1. config.tenantId (facultatif) : envoyé en X-Tenant-Id par kernelHeaders ;
+//   2. clientId transmis au Kernel : ?clientId= sur GET /api/auth/me/contexts, champ clientId de
+//      SwitchContextRequest (spécification du Kernel de dev) ;
+//   3. réponse de switch-context validée avec zod : jamais de "undefined" écrit dans les cookies.
 
 /**
  * Client SSO Yowyob — à copier dans le serveur (BFF) de chaque front. Node 18+, aucune dépendance.
@@ -23,6 +26,7 @@
  * service d'accès) et les agences de la personne.
  */
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { z } from "zod";
 
 export type YowAuthSsoConfig = {
   /** Portail d'authentification, ex. https://auth-dev.yowyob.com (variable d'environnement). */
@@ -34,6 +38,8 @@ export type YowAuthSsoConfig = {
   clientSecret: string;
   /** Adresse de retour DÉCLARÉE au noyau pour ce client, ex. https://stockman-dev.yowyob.com/auth/callback. */
   redirectUri: string;
+  /** Tenant de la session, envoyé en X-Tenant-Id (écart 1 : absent de la version publiée). */
+  tenantId?: string;
 };
 
 export type PendingLogin = {
@@ -168,7 +174,9 @@ export type SwitchedSession =
 
 /** Organisations et agences de l'utilisateur, marquées selon qu'elles ouvrent cette application. */
 export async function listWorkContexts(config: YowAuthSsoConfig, accessToken: string): Promise<WorkContext[]> {
-  const response = await fetch(new URL("/api/auth/me/contexts", config.kernelUrl), {
+  const url = new URL("/api/auth/me/contexts", config.kernelUrl);
+  url.searchParams.set("clientId", config.clientId);
+  const response = await fetch(url, {
     headers: kernelHeaders(config, accessToken),
     cache: "no-store",
     signal: AbortSignal.timeout(10_000),
@@ -194,7 +202,7 @@ export async function switchWorkContext(
   const response = await fetch(new URL("/api/auth/switch-context", config.kernelUrl), {
     method: "POST",
     headers: { ...kernelHeaders(config, accessToken), "Content-Type": "application/json" },
-    body: JSON.stringify({ tenantId: choice.tenantId, organizationId: choice.organizationId, agencyId: choice.agencyId ?? null }),
+    body: JSON.stringify({ tenantId: choice.tenantId, organizationId: choice.organizationId, agencyId: choice.agencyId ?? null, clientId: config.clientId }),
     cache: "no-store",
     signal: AbortSignal.timeout(10_000),
   });
@@ -215,25 +223,45 @@ export async function switchWorkContext(
       response.status === 403 ? (body.message ?? "Organisation ou agence non accessible.") : "Changement impossible.",
       response.status);
   }
-  const data = body.data ?? {};
-  if (data.nextStep === "CONFIRM_MFA") return { mfaRequired: true, mfaToken: String(data.mfaToken) };
+  const lu = ReponseChangement.safeParse(body.data);
+  if (!lu.success) throw new SsoError("switch_invalid_response", "Réponse du changement d'organisation incomplète.", response.status);
+  const data = lu.data;
+  if ("mfaToken" in data) return { mfaRequired: true, mfaToken: data.mfaToken };
   return {
     mfaRequired: false,
-    accessToken: String(data.session?.accessToken),
-    expiresIn: Number(data.session?.expiresInSeconds ?? 0),
-    refreshToken: data.session?.refreshToken ?? null,
-    refreshExpiresIn: data.session?.refreshExpiresInSeconds ?? null,
-    tenantId: String(data.selectedTenantId),
+    accessToken: data.session.accessToken,
+    expiresIn: data.session.expiresInSeconds,
+    refreshToken: data.session.refreshToken ?? null,
+    refreshExpiresIn: data.session.refreshExpiresInSeconds ?? null,
+    tenantId: data.selectedTenantId,
     organizationId: data.selectedOrganizationId ?? null,
     agencyId: data.selectedAgencyId ?? null,
   };
 }
+
+/** Écart 3 : réponse de switch-context, MFA demandé ou nouvelle session complète. */
+const ReponseChangement = z.union([
+  z.object({ nextStep: z.literal("CONFIRM_MFA"), mfaToken: z.string().min(1) }),
+  z.object({
+    nextStep: z.string().optional(),
+    selectedTenantId: z.string().min(1),
+    selectedOrganizationId: z.string().nullish(),
+    selectedAgencyId: z.string().nullish(),
+    session: z.object({
+      accessToken: z.string().min(1),
+      expiresInSeconds: z.number().int().positive(),
+      refreshToken: z.string().min(1).nullish(),
+      refreshExpiresInSeconds: z.number().int().positive().nullish(),
+    }),
+  }),
+]);
 
 function kernelHeaders(config: YowAuthSsoConfig, accessToken: string): Record<string, string> {
   return {
     Authorization: `Bearer ${accessToken}`,
     "X-Client-Id": config.clientId,
     "X-Api-Key": config.clientSecret,
+    ...(config.tenantId ? { "X-Tenant-Id": config.tenantId } : {}),
   };
 }
 

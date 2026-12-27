@@ -26,7 +26,8 @@ export async function alignerOrganisation(institutionId: string): Promise<Aligne
   const acces = magasin.get(COOKIE_ACCES)?.value;
   if (!acces) return "impossible";
   try {
-    const config = configSso();
+    // Tenant de la session (venu de YowAuth), à défaut celui de l'application : sans lui, TENANT_REQUIRED.
+    const config = { ...configSso(), tenantId: magasin.get(COOKIE_TENANT)?.value || process.env.KERNEL_TENANT_ID || undefined };
     const [cible, contextes] = await Promise.all([institution(institutionId), listWorkContexts(config, acces)]);
     const contexte = contexteDeLInstitution(contextes, cible);
     if (!contexte) return "impossible";

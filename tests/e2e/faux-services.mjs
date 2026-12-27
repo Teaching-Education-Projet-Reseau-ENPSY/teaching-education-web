@@ -135,6 +135,7 @@ const contextesTest = { mfa: [], nonEligibles: [] };
 /** GET /api/auth/me/contexts et POST /api/auth/switch-context (SDK YowAuth : listWorkContexts, switchWorkContext). */
 function routeContextes(req, res, chemin, corps) {
   if (req.headers["x-client-id"] !== CLIENT.id || req.headers["x-api-key"] !== CLIENT.secret) return ko(res, 401, "Application non identifiée", "INVALID_CLIENT");
+  if (!req.headers["x-tenant-id"]) return ko(res, 400, "Tenant requis.", "TENANT_REQUIRED");
   const { sub, organizationId: courante = null } = contenuJeton(req);
   if (!sub) return ko(res, 401, "Unauthorized");
   const contextes = (ROLES_INSTITUTIONS[sub] ?? []).map(i => ORGANISATIONS[i.institutionId]).filter(Boolean).map(o => ({
@@ -143,10 +144,14 @@ function routeContextes(req, res, chemin, corps) {
     eligible: !contextesTest.nonEligibles.includes(o.organizationId), reason: contextesTest.nonEligibles.includes(o.organizationId) ? "NOT_SUBSCRIBED" : null,
     current: o.organizationId === courante
   }));
-  if (chemin === "/api/auth/me/contexts" && req.method === "GET") return ok(res, { contexts: contextes });
+  if (chemin === "/api/auth/me/contexts" && req.method === "GET") {
+    if (new URL(req.url, "http://localhost").searchParams.get("clientId") !== CLIENT.id) { violations.push("me/contexts sans ?clientId= de l'application"); return ok(res, { contexts: [] }); }
+    return ok(res, { contexts: contextes });
+  }
   if (chemin === "/api/auth/switch-context" && req.method === "POST") {
     const ecart = ecartContrat(chemin, corps);
     if (ecart) { violations.push(ecart); return ko(res, 400, "Requête non conforme au contrat", "CONTRAT"); }
+    if (corps.clientId !== CLIENT.id) violations.push("switch-context sans clientId de l'application");
     const cible = contextes.find(c => c.tenantId === corps.tenantId && c.organizationId === corps.organizationId);
     if (!cible || !cible.eligible) return ko(res, 403, "Organisation non accessible.", "CONTEXT_FORBIDDEN");
     if (!cible.organizationWide && !cible.agencies.some(a => a.agencyId === corps.agencyId)) return ko(res, 403, "Agence requise.", "AGENCY_REQUIRED");
