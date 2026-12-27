@@ -66,6 +66,38 @@ export const comptes: Dictionnaire["comptes"] = {
       indisponible: "The deletion could not be saved. Try again in a moment."
     }
   },
+  export: {
+    titre: "My data",
+    description: "Download a copy of the data Teaching/Education keeps about your account: consents and activity on the platform. The archive is ready in a few moments, then stays available for 7 days.",
+    yowauth: "Your identity (name, email, password) is managed by Yowyob: export it from your Yowyob account.",
+    bouton: "Export my data",
+    enCours: "Requesting…",
+    demande: "Your request has been recorded: the archive will be ready in a few moments. You will also get a notification.",
+    historique: "Your recent requests",
+    aucune: "No export requested yet.",
+    demandeLe: (date: string) => `Requested on ${date}`,
+    disponibleJusquAu: (date: string) => `Available until ${date}`,
+    telecharger: "Download",
+    telechargerAria: (date: string) => `Download the archive requested on ${date}`,
+    etats: {
+      EN_PREPARATION: "Being prepared",
+      PRET: "Ready",
+      ECHEC: "Failed",
+      EXPIRE: "Expired"
+    },
+    aideEchec: "Preparation failed: request a new export.",
+    erreurs: {
+      enCours: "An export is already being prepared: please wait a few moments.",
+      indisponible: "Your request could not be recorded. Please try again in a moment."
+    },
+    refus: {
+      nonPret: "This archive is still being prepared: try again in a few moments.",
+      echec: "This archive could not be prepared: request a new export.",
+      expire: "This archive is no longer available: request a new export.",
+      introuvable: "This archive could not be found.",
+      indisponible: "The download could not be completed. Please try again in a moment."
+    }
+  },
   fermeture: {
     supprime: {
       titre: "This account has been deleted",

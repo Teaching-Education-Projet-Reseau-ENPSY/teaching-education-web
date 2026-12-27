@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accueilCampus, confirmationSuppressionValide, destinationApresConnexion, suiteSure } from "@/features/comptes/regles";
+import { accueilCampus, confirmationSuppressionValide, destinationApresConnexion, identifiantExportValide, lienTelechargementSur, lireRefusExport, refusExport, suiteSure, tailleLisible } from "@/features/comptes/regles";
 
 describe("confirmationSuppressionValide (CU02, 3a)", () => {
   it("le mot demandé, aux espaces et à la casse près", () => {
@@ -67,3 +67,36 @@ describe("destinationApresConnexion (retour de YowAuth)", () => {
     expect(destinationApresConnexion([isl], true, null)).toEqual({ chemin: "/campus", institutionId: "isl" });
   });
 });
+
+describe("export des données (CU02, étapes 3-4)", () => {
+  it("traduit les codes du contrat en refus affichables", () => {
+    expect(refusExport("EXPORT_NON_PRET", 409)).toBe("nonPret");
+    expect(refusExport("EXPORT_ECHEC", 409)).toBe("echec");
+    expect(refusExport("EXPORT_EXPIRE", 410)).toBe("expire");
+    expect(refusExport("RESSOURCE_INTROUVABLE", 404)).toBe("introuvable");
+    expect(refusExport(undefined, 410)).toBe("expire");
+    expect(refusExport("ERREUR", 500)).toBe("indisponible");
+  });
+  it("ne lit que les refus connus dans l'adresse du profil", () => {
+    expect(lireRefusExport("expire")).toBe("expire");
+    expect(lireRefusExport(["expire"])).toBeNull();
+    expect(lireRefusExport("<script>")).toBeNull();
+    expect(lireRefusExport(undefined)).toBeNull();
+  });
+  it("n'accepte qu'un UUID comme identifiant d'archive", () => {
+    expect(identifiantExportValide("0f8fad5b-d9cb-469f-a165-70867728950e")).toBe(true);
+    for (const v of ["", "abc", "../moi", "0f8fad5b-d9cb-469f-a165-70867728950e/../x", null, 1]) expect(identifiantExportValide(v)).toBe(false);
+  });
+  it("n'accepte qu'un lien http(s)", () => {
+    expect(lienTelechargementSur("https://api.exemple.cm/a?b=1")?.hostname).toBe("api.exemple.cm");
+    expect(lienTelechargementSur("http://localhost:8080/a")).not.toBeNull();
+    expect(lienTelechargementSur("file:///etc/passwd")).toBeNull();
+    expect(lienTelechargementSur("/relatif")).toBeNull();
+  });
+  it("affiche une taille lisible", () => {
+    expect(tailleLisible(512, "fr")).toBe("512 o");
+    expect(tailleLisible(2150, "fr")).toBe("2,1 Ko");
+    expect(tailleLisible(15 * 1024 * 1024, "en")).toBe("15 MB");
+  });
+});
+

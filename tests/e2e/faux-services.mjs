@@ -16,7 +16,7 @@
 //   multi@exemple.cm          compte campus membre de deux institutions
 //   homonyme@exemple.cm (ISL) et homonyme@exemple.cm (ENSP) : deux comptes, même e-mail
 //   vendeur@exemple.cm        compte public avec un versement en cours (suppression différée)
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import http from "node:http";
 import fs from "node:fs";
 
@@ -46,6 +46,20 @@ const consentementsInitiaux = () => {
 consentementsInitiaux();
 /** Comptes refusés par l'API comme par ses filtres de sécurité : sub → COMPTE_SUPPRIME | COMPTE_SUSPENDU. */
 const comptesFermes = new Map();
+// Exports des données (contrat comptes.yaml) : sub → demandes, plus récentes d'abord. Une demande
+// passe à PRET 1,5 s après, comme la production en tâche de fond de l'API.
+const exportsDonnees = new Map();
+const DELAI_PRODUCTION = 1500;
+const exportsDe = sub => {
+  const liste = exportsDonnees.get(sub) ?? [];
+  for (const e of liste) {
+    if (e.etat === "EN_PREPARATION" && !e.figee && Date.now() - Date.parse(e.demandeLe) >= DELAI_PRODUCTION) {
+      e.etat = "PRET"; e.pretLe = new Date().toISOString();
+      e.disponibleJusquAu = new Date(Date.now() + 7 * 86400000).toISOString(); e.tailleOctets = 2150;
+    }
+  }
+  return liste;
+};
 /** Codes d'autorisation émis par le portail : code → { sub, challenge, client, retour, utilise }. */
 const codes = new Map();
 
@@ -115,7 +129,9 @@ http.createServer(async (req, res) => {
   if (chemin === "/_test/journal") return json(res, 200, { journal, violations });
   if (chemin === "/_test/duree-jeton") { dureeJeton = corps.secondes; return json(res, 200, {}); }
   if (chemin === "/_test/etat-compte") { if (corps.code) comptesFermes.set(corps.sub, corps.code); else comptesFermes.delete(corps.sub); return json(res, 200, {}); }
-  if (chemin === "/_test/reinitialiser") { journal.length = 0; violations.length = 0; dureeJeton = 3600; codes.clear(); comptesFermes.clear(); consentementsInitiaux(); ressourcesInitiales(); classesInitiales(); programmesInitiaux(); return json(res, 200, {}); }
+  // Fige (figee: true) ou change l'état de la dernière demande d'export d'un compte.
+  if (chemin === "/_test/export") { const e = exportsDe(corps.sub)[0]; if (e) Object.assign(e, corps.modif); return json(res, 200, {}); }
+  if (chemin === "/_test/reinitialiser") { exportsDonnees.clear(); journal.length = 0; violations.length = 0; dureeJeton = 3600; codes.clear(); comptesFermes.clear(); consentementsInitiaux(); ressourcesInitiales(); classesInitiales(); programmesInitiaux(); return json(res, 200, {}); }
 
   journal.push({ service: "kernel", chemin, cleApi: req.headers["x-api-key"] ?? null, tenant: req.headers["x-tenant-id"] ?? null });
   if (chemin === "/oauth2/token" && req.method === "POST") return echangerCode(req, res, brut);
@@ -480,6 +496,14 @@ function routePublique(req, res, erreurApi) {
 http.createServer(async (req, res) => {
   const auth = req.headers.authorization ?? "";
   journal.push({ service: "api", chemin: req.url, institution: req.headers["x-institution-id"] ?? null, jeton: auth.startsWith("Bearer ") });
+  const archive = /^\/api\/public\/comptes\/exports\/([0-9a-f-]{36})\/archive\?expire=(\d+)&signature=([\w-]+)$/.exec(req.url);
+  if (archive) {
+    if (auth) violations.push({ chemin: req.url, raison: "jeton envoyé au lien signé" });
+    const e = [...exportsDonnees.values()].flat().find(x => x.id === archive[1]);
+    if (!e || e.etat !== "PRET" || archive[3] !== `sig-${e.id}`) return json(res, 404, { status: 404, code: "RESSOURCE_INTROUVABLE", message: "Lien invalide." });
+    res.writeHead(200, { "content-type": "application/zip", "content-disposition": 'attachment; filename="mes-donnees-teaching-education.zip"' });
+    return void res.end(Buffer.from("PK\u0003\u0004 archive de test " + e.id));
+  }
   if (req.url.startsWith("/api/public/")) {
     const erreurPublique = (status, code, message) => json(res, status, { success: false, status, error: code, code, message, timestamp: new Date().toISOString() });
     return void routePublique(req, res, erreurPublique);
@@ -495,6 +519,32 @@ http.createServer(async (req, res) => {
     if (req.url === "/api/comptes/moi" && req.method === "GET") {
       const dernier = consentements.get(sub) ?? null;
       return json(res, 200, { id: sub, email: `${sub}@exemple.cm`, consentementRequis: dernier?.version !== POLITIQUE.version, politiqueEnVigueur: POLITIQUE, dernierConsentement: dernier, suppression: suppressions.get(sub) ?? null });
+    }
+    const chemin = req.url.split("?")[0];
+    if (chemin === "/api/comptes/moi/exports" && req.method === "POST") {
+      if ((await lireBrut(req)).length) { violations.push({ chemin, contrat: "comptes.yaml", raison: "corps inattendu" }); }
+      const liste = exportsDe(sub);
+      if (liste.some(e => e.etat === "EN_PREPARATION")) return erreurApi(409, "EXPORT_EN_COURS", "Export déjà en préparation.");
+      const e = { id: randomUUID(), etat: "EN_PREPARATION", demandeLe: new Date().toISOString(), pretLe: null, disponibleJusquAu: null, tailleOctets: null };
+      exportsDonnees.set(sub, [e, ...liste]);
+      return json(res, 202, e);
+    }
+    if (chemin === "/api/comptes/moi/exports" && req.method === "GET") {
+      const p = new URL(req.url, "http://api").searchParams;
+      if ([...p.keys()].some(k => !["page", "taille"].includes(k))) violations.push({ chemin: req.url, contrat: "comptes.yaml", raison: "paramètre hors contrat" });
+      const taille = Number(p.get("taille") ?? 20);
+      const liste = exportsDe(sub).map(e => { const copie = { ...e }; delete copie.figee; return copie; });
+      return json(res, 200, { elements: liste.slice(0, taille), page: 0, taille, total: liste.length, pages: 1 });
+    }
+    const lien = /^\/api\/comptes\/moi\/exports\/([^/]+)\/lien$/.exec(chemin);
+    if (lien && req.method === "GET") {
+      const e = exportsDe(sub).find(x => x.id === lien[1]);
+      if (!e) return erreurApi(404, "RESSOURCE_INTROUVABLE", "Export introuvable.");
+      if (e.etat === "EN_PREPARATION") return erreurApi(409, "EXPORT_NON_PRET", "Pas encore prête.");
+      if (e.etat === "ECHEC") return erreurApi(409, "EXPORT_ECHEC", "Échec.");
+      if (e.etat === "EXPIRE") return erreurApi(410, "EXPORT_EXPIRE", "Expirée.");
+      const expire = Math.floor(Date.now() / 1000) + 900;
+      return json(res, 200, { url: `http://localhost:9102/api/public/comptes/exports/${e.id}/archive?expire=${expire}&signature=sig-${e.id}`, expireLe: new Date(expire * 1000).toISOString() });
     }
     if (req.url === "/api/comptes/moi/suppression" && req.method === "POST") {
       const corps = enJson(await lireBrut(req));

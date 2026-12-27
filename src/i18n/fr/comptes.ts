@@ -64,6 +64,38 @@ export const comptes = {
       indisponible: "La suppression n'a pas pu être enregistrée. Réessayez dans un instant."
     }
   },
+  export: {
+    titre: "Mes données",
+    description: "Téléchargez une copie des données que Teaching/Education garde sur votre compte : consentements et activité sur la plateforme. L'archive est préparée en quelques instants, puis reste disponible 7 jours.",
+    yowauth: "Votre identité (nom, e-mail, mot de passe) est gérée par Yowyob : elle s'exporte depuis votre compte Yowyob.",
+    bouton: "Exporter mes données",
+    enCours: "Demande…",
+    demande: "Votre demande est enregistrée : l'archive sera prête dans quelques instants. Vous serez aussi prévenu par notification.",
+    historique: "Vos demandes récentes",
+    aucune: "Aucune demande d'export pour le moment.",
+    demandeLe: (date: string) => `Demandé le ${date}`,
+    disponibleJusquAu: (date: string) => `Disponible jusqu'au ${date}`,
+    telecharger: "Télécharger",
+    telechargerAria: (date: string) => `Télécharger l'archive demandée le ${date}`,
+    etats: {
+      EN_PREPARATION: "En préparation",
+      PRET: "Prête",
+      ECHEC: "Échec",
+      EXPIRE: "Expirée"
+    },
+    aideEchec: "La préparation a échoué : demandez un nouvel export.",
+    erreurs: {
+      enCours: "Un export est déjà en préparation : patientez quelques instants.",
+      indisponible: "La demande n'a pas pu être enregistrée. Réessayez dans un instant."
+    },
+    refus: {
+      nonPret: "Cette archive est encore en préparation : réessayez dans quelques instants.",
+      echec: "La préparation de cette archive a échoué : demandez un nouvel export.",
+      expire: "Cette archive n'est plus disponible : demandez un nouvel export.",
+      introuvable: "Cette archive est introuvable.",
+      indisponible: "Le téléchargement n'a pas pu aboutir. Réessayez dans un instant."
+    }
+  },
   fermeture: {
     supprime: {
       titre: "Ce compte a été supprimé",

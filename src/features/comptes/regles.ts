@@ -56,3 +56,57 @@ export function destinationApresConnexion(
   if (consentementRequis) return { chemin: avecSuite("/consentement", suite) };
   return { chemin: suite ?? "/" };
 }
+
+// ----- Export des données (CU02, étapes 3-4)
+
+/** Refus du téléchargement d'une archive, affiché sur le profil (/compte?export=…). */
+export const REFUS_EXPORT = ["nonPret", "echec", "expire", "introuvable", "indisponible"] as const;
+export type RefusExport = (typeof REFUS_EXPORT)[number];
+
+const REFUS_PAR_CODE: Record<string, RefusExport> = {
+  EXPORT_NON_PRET: "nonPret",
+  EXPORT_ECHEC: "echec",
+  EXPORT_EXPIRE: "expire",
+  RESSOURCE_INTROUVABLE: "introuvable"
+};
+
+/** Code d'erreur de l'API (contrat comptes.yaml) → refus affichable. */
+export function refusExport(code: string | undefined, status: number | undefined): RefusExport {
+  if (code && REFUS_PAR_CODE[code]) return REFUS_PAR_CODE[code];
+  if (status === 404) return "introuvable";
+  if (status === 410) return "expire";
+  return "indisponible";
+}
+
+/** Lit le paramètre ?export= du profil ; toute autre valeur est ignorée. */
+export function lireRefusExport(valeur: unknown): RefusExport | null {
+  return typeof valeur === "string" && (REFUS_EXPORT as readonly string[]).includes(valeur) ? (valeur as RefusExport) : null;
+}
+
+/** Identifiant d'export (UUID) : rien d'autre n'est relayé vers l'API. */
+export function identifiantExportValide(valeur: unknown): valeur is string {
+  return typeof valeur === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(valeur);
+}
+
+/** Lien de téléchargement délivré par l'API : http(s) seulement. */
+export function lienTelechargementSur(url: string): URL | null {
+  try {
+    const u = new URL(url);
+    return u.protocol === "http:" || u.protocol === "https:" ? u : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Taille lisible d'une archive (« 12 Ko », « 1,4 Mo »). */
+export function tailleLisible(octets: number, langue: "fr" | "en"): string {
+  const unites = langue === "en" ? ["B", "KB", "MB", "GB"] : ["o", "Ko", "Mo", "Go"];
+  let valeur = Math.max(0, octets);
+  let i = 0;
+  while (valeur >= 1024 && i < unites.length - 1) {
+    valeur /= 1024;
+    i++;
+  }
+  const format = new Intl.NumberFormat(langue === "en" ? "en-GB" : "fr-FR", { maximumFractionDigits: i === 0 || valeur >= 10 ? 0 : 1 });
+  return `${format.format(valeur)} ${unites[i]}`;
+}
