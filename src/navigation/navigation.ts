@@ -1,6 +1,6 @@
-import { BookOpen, ClipboardCheck, FileSignature, GraduationCap, LayoutDashboard, Network, PenLine, School, Users } from "lucide-react";
+import { Bell, BookOpen, ClipboardCheck, FileSignature, GraduationCap, LayoutDashboard, Network, PenLine, School, ScrollText, Settings, Shield, Users } from "lucide-react";
 import type { Dictionnaire } from "@/i18n/dictionnaires";
-import type { RoleCampus } from "@/session/moi";
+import type { RoleCampus, RolePlateforme } from "@/session/moi";
 
 /**
  * Navigation selon le rôle. Un lien n'apparaît que pour les rôles qui peuvent s'en servir ;
@@ -63,8 +63,32 @@ export function navigationCampus(t: Dictionnaire, roles: readonly RoleCampus[]):
   return ordreRoles.filter(r => roles.includes(r)).map(r => sections[r]);
 }
 
+/** Section de navigation pour l'administrateur de la plateforme (rôle global). */
+export type SectionNavPlateforme = { titre: string; liens: LienNavigation[] };
+
+export function navigationPlateforme(t: Dictionnaire, roles: readonly RolePlateforme[]): SectionNavPlateforme[] {
+  if (!roles.includes("ADMINISTRATEUR")) return [];
+  const c = t.structure.campus;
+  return [
+    {
+      titre: c.sectionPlateforme,
+      liens: [
+        { href: "/plateforme/suspensions", libelle: c.suspensions, icone: Shield },
+        { href: "/plateforme/parametres", libelle: c.parametresPlateforme, icone: Settings },
+        { href: "/plateforme/support", libelle: c.supportAcces, icone: Users },
+        { href: "/plateforme/journal", libelle: c.journalActions, icone: ScrollText },
+      ],
+    },
+  ];
+}
+
+/** Lien notifications visible pour tout utilisateur connecté à un campus. */
+export function lienNotifications(t: Dictionnaire): LienNavigation {
+  return { href: "/notifications", libelle: t.structure.campus.notifications, icone: Bell };
+}
+
 /** Lien actif : la page elle-même, ou une sous-page (sauf pour les racines d'espace). */
-export function estActif(chemin: string, href: string, racines = ["/", "/campus", "/institution", "/campus/formateur"]) {
+export function estActif(chemin: string, href: string, racines = ["/", "/campus", "/institution", "/campus/formateur", "/plateforme"]) {
   if (chemin === href) return true;
   return !racines.includes(href) && chemin.startsWith(`${href}/`);
 }

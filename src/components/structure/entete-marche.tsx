@@ -14,8 +14,9 @@ import { cn } from "@/lib/utils"
  * En-tête du marché public.
  * - `actions` : emplacement libre avant les boutons (le panier de M7 s'y branche).
  * - `compte` : remplace le bouton « Se connecter » une fois l'utilisateur connecté (menu de compte).
+ * - `cloche` : cloche de notifications (visible pour tout utilisateur connecté, y compris les apprenants du marché).
  */
-export function EnteteMarche({ actions, compte }: { actions?: React.ReactNode; compte?: React.ReactNode }) {
+export function EnteteMarche({ actions, compte, cloche }: { actions?: React.ReactNode; compte?: React.ReactNode; cloche?: React.ReactNode }) {
   const chemin = usePathname()
   const { t } = useTraduction()
   const m = t.structure.marche
@@ -41,6 +42,7 @@ export function EnteteMarche({ actions, compte }: { actions?: React.ReactNode; c
             <Lock className="size-4" aria-hidden /> {m.monCampus}
           </Link>
           {actions}
+          {cloche}
           <BasculeLangue className="rounded-full hover:bg-white/10" />
           <BasculeTheme className="rounded-full hover:bg-white/10" />
           {compte ?? (

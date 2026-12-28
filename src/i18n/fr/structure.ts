@@ -38,7 +38,14 @@ export const structure = {
     sectionEtudiant: "Mes études",
     sectionFormateur: "Enseignement",
     plus: "Plus",
-    sectionAdministrateur: "Administration"
+    sectionAdministrateur: "Administration",
+    notifications: "Notifications",
+    plateforme: "Plateforme",
+    suspensions: "Suspensions",
+    parametresPlateforme: "Paramètres",
+    supportAcces: "Accès support",
+    journalActions: "Journal",
+    sectionPlateforme: "Administration plateforme"
   },
   roles: {
     ADMINISTRATEUR: "Administrateur",

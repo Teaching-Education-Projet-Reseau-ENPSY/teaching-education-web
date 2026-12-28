@@ -40,7 +40,14 @@ export const structure: Dictionnaire["structure"] = {
     sectionEtudiant: "My studies",
     sectionFormateur: "Teaching",
     plus: "More",
-    sectionAdministrateur: "Administration"
+    sectionAdministrateur: "Administration",
+    notifications: "Notifications",
+    plateforme: "Platform",
+    suspensions: "Suspensions",
+    parametresPlateforme: "Settings",
+    supportAcces: "Support access",
+    journalActions: "Log",
+    sectionPlateforme: "Platform administration"
   },
   roles: {
     ADMINISTRATEUR: "Administrator",
