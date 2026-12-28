@@ -8,8 +8,8 @@ import { BasculeLangue } from "@/components/structure/langue"
 import { BasculeTheme } from "@/components/structure/theme"
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { useTraduction } from "@/i18n/client"
-import { estActif, navigationCampus } from "@/navigation/navigation"
-import type { RoleCampus } from "@/session/moi"
+import { estActif, navigationCampus, navigationPlateforme } from "@/navigation/navigation"
+import type { RoleCampus, RolePlateforme } from "@/session/moi"
 import { cn } from "@/lib/utils"
 
 /** `sigle` et `verifiee` viendront du module institutions (M3) ; sans eux, libellés génériques. */
@@ -21,19 +21,25 @@ export type UtilisateurAffiche = { nom: string; initiales: string; detail?: stri
  * l'espace fermé d'une institution, séparé du marché public. La navigation dépend des rôles
  * campus de l'utilisateur dans cette institution (GET /api/moi).
  */
-export function CoqueCampus({ institution, utilisateur, roles, compte, children }: {
+export function CoqueCampus({ institution, utilisateur, roles, rolesPlateforme = [], compte, cloche, children }: {
   institution: InstitutionAffichee
   utilisateur: UtilisateurAffiche
   roles: readonly RoleCampus[]
+  /** Rôles globaux de la plateforme (affiche la section admin plateforme si ADMINISTRATEUR). */
+  rolesPlateforme?: readonly RolePlateforme[]
   /** Menu de compte (profil, déconnexion) ; à défaut, les initiales seules. */
   compte?: React.ReactNode
+  /** Cloche de notifications (optionnel, géré par M9). */
+  cloche?: React.ReactNode
   children: React.ReactNode
 }) {
   const chemin = usePathname()
   const { t } = useTraduction()
   const c = t.structure.campus
   const sections = navigationCampus(t, roles)
-  const liens = sections.flatMap(s => s.liens)
+  const sectionsPlateforme = navigationPlateforme(t, rolesPlateforme)
+  const toutes = [...sections, ...sectionsPlateforme]
+  const liens = toutes.flatMap(s => s.liens)
   const libelleRoles = roles.map(r => t.structure.roles[r]).join(", ")
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
@@ -53,6 +59,7 @@ export function CoqueCampus({ institution, utilisateur, roles, compte, children 
             </Link>
             <BasculeLangue className="hover:bg-on-indigo/15 dark:hover:bg-ink/10" />
             <BasculeTheme className="hover:bg-on-indigo/15 dark:hover:bg-ink/10" />
+            {cloche}
             {compte ?? (
               <span className="flex size-9 items-center justify-center rounded-full bg-on-indigo/15 text-sm font-bold dark:bg-ink/15" title={`${utilisateur.nom}, ${libelleRoles}`} aria-label={`${utilisateur.nom}, ${libelleRoles}`}>{utilisateur.initiales}</span>
             )}
@@ -67,9 +74,9 @@ export function CoqueCampus({ institution, utilisateur, roles, compte, children 
       <div className="mx-auto flex w-full max-w-7xl flex-1 gap-8 px-4 pb-24 pt-6 sm:px-6 lg:pb-10">
         <nav aria-label={c.navigation} className="sticky top-6 hidden h-fit w-56 shrink-0 lg:block">
           <p className="mb-3 px-3 text-sm text-ink-2">{utilisateur.nom}<br /><span className="text-xs">{utilisateur.detail ?? libelleRoles}</span></p>
-          {sections.map((s) => (
-            <div key={s.role} className="mb-4">
-              {sections.length > 1 && <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wider text-ink-2">{s.titre}</p>}
+          {toutes.map((s) => (
+            <div key={s.titre} className="mb-4">
+              {toutes.length > 1 && <p className="mb-1 px-3 text-xs font-semibold uppercase tracking-wider text-ink-2">{s.titre}</p>}
               <ul className="space-y-1">
                 {s.liens.map((n) => {
                   const actif = estActif(chemin, n.href)
@@ -111,9 +118,9 @@ export function CoqueCampus({ institution, utilisateur, roles, compte, children 
                 </SheetTrigger>
                 <SheetContent side="bottom" className="bg-surface p-6">
                   <SheetTitle className="font-heading">{c.navigation}</SheetTitle>
-                  {sections.map((s) => (
-                    <div key={s.role} className="mt-4">
-                      {sections.length > 1 && <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-ink-2">{s.titre}</p>}
+                  {toutes.map((s) => (
+                    <div key={s.titre} className="mt-4">
+                      {toutes.length > 1 && <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-ink-2">{s.titre}</p>}
                       {s.liens.map((n) => (
                         <Link key={n.href} href={n.href} aria-current={estActif(chemin, n.href) ? "page" : undefined}
                           className="flex items-center gap-3 rounded-[var(--radius)] px-3 py-3 font-medium hover:bg-surface-2">

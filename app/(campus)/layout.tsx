@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { CoqueCampus } from "@/components/structure/coque-campus";
 import { ErreurAppelApi } from "@/api/erreurs";
 import { MenuCompte } from "@/features/comptes/menu-compte";
+import { ClocheNotifications } from "@/features/plateforme/composants-notifications";
 import { traductions } from "@/i18n/serveur";
 import { exigerConnexion, institutionChoisie, moi } from "@/session/serveur";
 
@@ -30,7 +31,9 @@ export default async function LayoutCampus({ children }: { children: React.React
       institution={{ nom: t.structure.campus.monCampus }}
       utilisateur={{ nom: identite.nom, initiales: identite.initiales }}
       roles={appartenance.roles}
+      rolesPlateforme={utilisateur.rolesPlateforme}
       compte={<MenuCompte identite={identite} changerCampus={utilisateur.institutions.length > 1} className="bg-on-indigo/15 hover:bg-on-indigo/25 dark:bg-ink/15" />}
+      cloche={<ClocheNotifications />}
     >
       {children}
     </CoqueCampus>
