@@ -1,6 +1,6 @@
 {
   "source": "kernel-core-dev.yowyob.com/v3/api-docs",
-  "extraitLe": "2026-12-25",
+  "extraitLe": "2026-12-27",
   "endpoints": {
     "/api/auth/login": {
       "schema": "LoginRequest",
@@ -139,6 +139,16 @@
     },
     "/api/users/me": {
       "schema": null
+    },
+    "/api/auth/switch-context": {
+      "schema": "SwitchContextRequest",
+      "proprietes": [
+        "tenantId",
+        "organizationId",
+        "agencyId",
+        "clientId"
+      ],
+      "obligatoires": []
     }
   }
 }

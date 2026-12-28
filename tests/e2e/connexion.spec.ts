@@ -1,82 +1,117 @@
 import { expect, test } from "@playwright/test";
-import { avecFauxServices, cookies, dureeJeton, journal, message, seConnecter } from "./outils";
+import { avecFauxServices, cookies, dureeJeton, journal, PORTAIL, seConnecter } from "./outils";
 
-/** CU53 : connexion, session, renouvellement, déconnexion, espaces privés. */
+/** CU53 par YowAuth (SSO Yowyob) : départ, retour, session, renouvellement, déconnexion. */
 avecFauxServices();
 
-test("identifiants incorrects : message neutre, aucune session", async ({ page }) => {
-  await page.goto("/connexion");
-  await seConnecter(page, "public", "awa@exemple.cm", "faux");
-  await expect(message(page)).toHaveText(/ne correspondent à aucun compte/);
-  expect(await cookies(page)).not.toHaveProperty("te_acces");
-});
+const echanges = async () => (await journal()).journal.filter(e => e.chemin === "/oauth2/token").length;
 
-test("trop de tentatives : connexion bloquée (CU53, 4b)", async ({ page }) => {
+test("connexion par YowAuth : PKCE S256, session en cookies httpOnly, puis déconnexion par le portail", async ({ page }) => {
   await page.goto("/connexion");
-  await seConnecter(page, "public", "bloque@exemple.cm");
-  await expect(message(page)).toHaveText(/bloquée quelques minutes/);
-});
-
-test("compte public : session en cookies httpOnly, invisible au JavaScript, puis déconnexion", async ({ page }) => {
-  await page.goto("/connexion");
-  await seConnecter(page, "public", "awa@exemple.cm");
+  await seConnecter(page, "awa@exemple.cm");
   await expect(page).toHaveURL("/");
+
+  const depart = (await journal()).journal.find(e => e.service === "portail" && e.chemin === "/authorize");
+  expect(depart?.parametres).toMatchObject({ response_type: "code", client_id: "teaching-education-web-test", redirect_uri: "http://localhost:3107/auth/callback", code_challenge_method: "S256" });
   const c = await cookies(page);
-  expect(c.te_acces?.httpOnly).toBe(true);
-  expect(c.te_renouvellement?.httpOnly).toBe(true);
+  for (const nom of ["te_acces", "te_renouvellement", "te_tenant"]) expect(c[nom]?.httpOnly, nom).toBe(true);
+  expect(c.te_tenant.value).toBe("t");
+  expect(c).not.toHaveProperty("te_sso");
   expect(await page.evaluate(() => document.cookie)).not.toContain("te_");
 
   await page.getByRole("button", { name: /Mon compte/ }).click();
   await page.getByRole("menuitem", { name: "Se déconnecter" }).click();
+  await expect(page).toHaveURL("/");
   await expect(page.getByRole("link", { name: "Se connecter" }).first()).toBeVisible();
   expect(Object.keys(await cookies(page)).filter(n => n.startsWith("te_"))).toEqual([]);
-  expect((await journal()).journal.some(e => e.chemin === "/api/auth/logout")).toBe(true);
+  const j = (await journal()).journal;
+  expect(j.some(e => e.chemin === "/api/auth/logout")).toBe(true);
+  expect(j.find(e => e.service === "portail" && e.chemin === "/logout")?.retour).toBe("http://localhost:3107/");
 });
 
-test("compte public sur l'onglet campus : aucun compte campus pour ce code, message neutre", async ({ page }) => {
-  await page.goto("/connexion?espace=campus");
-  await seConnecter(page, "campus", "awa@exemple.cm");
-  await expect(message(page)).toHaveText(/ne correspondent à aucun compte/);
+test("créer un compte : le portail reçoit prompt=create, l'ancienne adresse /inscription y mène aussi", async ({ page }) => {
+  await page.goto("/connexion");
+  await page.getByRole("link", { name: "Créer un compte" }).click();
+  await expect(page).toHaveURL(new RegExp(`^${PORTAIL}/authorize`));
+  await expect(page.locator("#prompt")).toHaveText("prompt=create");
+  await page.goto("/inscription");
+  await expect(page.locator("#prompt")).toHaveText("prompt=create");
+  await page.goto("/mot-de-passe-oublie");
+  await expect(page).toHaveURL("/connexion");
 });
 
-test.describe("connexion campus avec code d'institution (RF-CPT-02)", () => {
-  test("même e-mail dans deux institutions : le code choisit le bon compte", async ({ page }) => {
-    await page.goto("/connexion?espace=campus");
-    await seConnecter(page, "campus", "homonyme@exemple.cm", "secret", "ensp");
-    await expect(page).toHaveURL("/institution");
-    await page.context().clearCookies();
-    await page.goto("/connexion?espace=campus");
-    await seConnecter(page, "campus", "homonyme@exemple.cm", "secret", "ISL");
-    await expect(page).toHaveURL("/campus");
-    const selections = (await journal()).journal.filter(e => e.chemin === "/api/auth/select-context");
-    expect(selections).toHaveLength(2);
-  });
-  test("code d'une institution où l'on n'a pas de compte : refusé sans le dire", async ({ page }) => {
-    await page.goto("/connexion?espace=campus");
-    await seConnecter(page, "campus", "campus@exemple.cm", "secret", "ENSP");
-    await expect(message(page)).toHaveText(/ne correspondent à aucun compte/);
-    expect((await journal()).journal.some(e => e.chemin === "/api/auth/select-context")).toBe(false);
-  });
-  test("code manquant : demandé", async ({ page }) => {
-    await page.goto("/connexion?espace=campus");
-    await seConnecter(page, "campus", "campus@exemple.cm", "secret", "");
-    await expect(message(page)).toHaveText(/Renseignez tous les champs/);
-  });
+test("retour falsifié (state différent) : refusé avant tout échange de code, aucune session", async ({ page }) => {
+  await page.goto("/connexion");
+  await page.getByRole("link", { name: "Se connecter avec Yowyob" }).click();
+  await expect(page).toHaveURL(new RegExp(`^${PORTAIL}/authorize`));
+  await page.goto("/auth/callback?code=vole&state=pirate");
+  await expect(page).toHaveURL("/connexion?erreur=invalide");
+  await expect(page.getByRole("alert").filter({ hasText: /plus valable/ })).toBeVisible();
+  expect(await cookies(page)).not.toHaveProperty("te_acces");
+  expect(await echanges()).toBe(0);
+});
+
+test("retour sans connexion en attente (autre navigateur, délai dépassé) : message, aucune session", async ({ page }) => {
+  await page.goto("/auth/callback?code=x&state=y");
+  await expect(page).toHaveURL("/connexion?erreur=expiree");
+  await expect(page.getByRole("alert").filter({ hasText: /trop de temps/ })).toBeVisible();
+  expect(await cookies(page)).not.toHaveProperty("te_acces");
+});
+
+test("refus sur le portail : message, aucune session", async ({ page }) => {
+  await page.goto("/connexion");
+  await page.getByRole("link", { name: "Se connecter avec Yowyob" }).click();
+  await page.getByRole("link", { name: "Refuser" }).click();
+  await expect(page).toHaveURL("/connexion?erreur=refusee");
+  expect(await cookies(page)).not.toHaveProperty("te_acces");
+});
+
+test("rechargement de la page de retour : pas de second échange, la session reste ouverte", async ({ page }) => {
+  let retour = "";
+  page.on("request", r => { if (r.url().includes("/auth/callback")) retour = r.url(); });
+  await page.goto("/connexion");
+  await seConnecter(page, "awa@exemple.cm");
+  await expect(page).toHaveURL("/");
+  await page.goto(retour);
+  await expect(page).toHaveURL("/");
+  expect(await echanges()).toBe(1);
+  expect(await cookies(page)).toHaveProperty("te_acces");
 });
 
 test("espace privé sans session : connexion, puis retour à la page demandée", async ({ page }) => {
   await page.goto("/campus");
   await expect(page).toHaveURL("/connexion?suite=%2Fcampus");
-  await seConnecter(page, "campus", "campus@exemple.cm");
+  await seConnecter(page, "campus@exemple.cm");
   await expect(page).toHaveURL("/campus");
   const nav = page.getByRole("navigation", { name: "Navigation du campus" }).first();
   await expect(nav.getByRole("link")).toHaveText(["Accueil", "Mes classes", "Devoirs", "Mes notes"]);
   expect((await cookies(page)).te_institution?.httpOnly).toBe(true);
 });
 
+test("même e-mail, deux comptes campus : le compte choisi sur le portail décide du campus", async ({ page }) => {
+  await page.goto("/connexion");
+  await seConnecter(page, "homonyme@exemple.cm (ENSP)");
+  await expect(page).toHaveURL("/institution");
+  await page.context().clearCookies();
+  await page.goto("/connexion");
+  await seConnecter(page, "homonyme@exemple.cm (ISL)");
+  await expect(page).toHaveURL("/campus");
+});
+
+test("compte dans deux institutions : choix du campus, puis navigation de l'administrateur", async ({ page }) => {
+  await page.goto("/connexion");
+  await seConnecter(page, "multi@exemple.cm");
+  await expect(page).toHaveURL("/choix-campus");
+  await expect(page.getByRole("button", { name: "Entrer" })).toHaveCount(2);
+  await page.getByRole("button", { name: "Entrer" }).nth(1).click();
+  await expect(page).toHaveURL("/institution");
+  await expect(page.getByRole("navigation", { name: "Navigation du campus" }).first().getByRole("link"))
+    .toHaveText(["Tableau de bord", "Structure", "Programmes", "Classes", "Membres", "Documents délivrés"]);
+});
+
 test("relais /api/te : jeton et institution ajoutés par le serveur ; chemins hors API refusés", async ({ page }) => {
-  await page.goto("/connexion?espace=campus");
-  await seConnecter(page, "campus", "campus@exemple.cm");
+  await page.goto("/connexion");
+  await seConnecter(page, "campus@exemple.cm");
   await expect(page).toHaveURL("/campus");
   expect(await page.evaluate(async () => (await fetch("/api/te/api/moi")).status)).toBe(200);
   const appel = (await journal()).journal.filter(e => e.service === "api").at(-1);
@@ -84,7 +119,7 @@ test("relais /api/te : jeton et institution ajoutés par le serveur ; chemins ho
   expect(await page.evaluate(async () => (await fetch("/api/te/actuator/env")).status)).toBe(403);
 });
 
-test("le navigateur n'atteint jamais le Kernel : plus de relais /api/kernel", async ({ request }) => {
+test("le navigateur n'atteint jamais le Kernel : pas de relais /api/kernel", async ({ request }) => {
   // Revue M1 : ces requêtes arrivaient au Kernel avec la clé de l'application.
   for (const [methode, chemin] of [
     ["GET", "/api/kernel/api/files/123/signed-url"],
@@ -98,39 +133,32 @@ test("le navigateur n'atteint jamais le Kernel : plus de relais /api/kernel", as
   expect(atteints).toEqual([]);
 });
 
-test("le tenant envoyé au Kernel est toujours celui du serveur, jamais celui du navigateur", async ({ page }) => {
+test("le tenant envoyé au Kernel vient de YowAuth, jamais du navigateur", async ({ page }) => {
   await page.setExtraHTTPHeaders({ "x-tenant-id": "tenant-pirate", "x-api-key": "cle-pirate" });
   await page.goto("/connexion?suite=%2Fcompte");
-  await seConnecter(page, "public", "awa@exemple.cm");
+  await seConnecter(page, "awa@exemple.cm");
   await expect(page).toHaveURL("/compte");
-  const appels = (await journal()).journal.filter(e => e.service === "kernel");
-  expect(appels.length).toBeGreaterThan(1); // connexion et profil
+  const appels = (await journal()).journal.filter(e => e.service === "kernel" && e.chemin !== "/oauth2/token");
+  expect(appels.length).toBeGreaterThan(0); // profil
   for (const appel of appels) expect(appel).toMatchObject({ tenant: "t", cleApi: "cle-de-test" });
 });
 
-test("compte dans deux institutions : choix du campus, puis navigation de l'administrateur", async ({ page }) => {
-  await page.goto("/connexion?espace=campus");
-  await seConnecter(page, "campus", "multi@exemple.cm");
-  await expect(page).toHaveURL("/choix-campus");
-  await expect(page.getByRole("button", { name: "Entrer" })).toHaveCount(2);
-  await page.getByRole("button", { name: "Entrer" }).nth(1).click();
-  await expect(page).toHaveURL("/institution");
-  await expect(page.getByRole("navigation", { name: "Navigation du campus" }).first().getByRole("link"))
-    .toHaveText(["Tableau de bord", "Structure", "Programmes", "Classes", "Membres", "Documents délivrés"]);
-});
-
 test("jeton proche de l'expiration : renouvelé une seule fois, au chargement de page", async ({ page }) => {
+  // Jeton de 10 s (moins que la marge de 60 s) : l'arrivée sur « / » après le retour de YowAuth
+  // est un chargement de page, qui le renouvelle. Les requêtes parallèles (préchargements, RSC)
+  // ne doivent pas déclencher de renouvellement concurrent.
   await dureeJeton(10);
   await page.goto("/connexion");
-  await seConnecter(page, "public", "awa@exemple.cm");
+  await seConnecter(page, "awa@exemple.cm");
   await expect(page).toHaveURL("/");
   await page.waitForLoadState("load");
-  const avant = (await cookies(page)).te_acces?.value;
   const renouvellements = async () => (await journal()).journal.filter(e => e.chemin === "/api/auth/refresh").length;
-  expect(await renouvellements()).toBe(0); // préchargements et redirection : pas de renouvellement concurrent
+  expect(await renouvellements()).toBe(1);
+  const renouvele = (await cookies(page)).te_acces?.value;
+  // Le jeton renouvelé dure 1 heure : les pages suivantes ne renouvellent plus.
   await page.goto("/socle");
   expect(await renouvellements()).toBe(1);
-  expect((await cookies(page)).te_acces?.value).not.toBe(avant);
+  expect((await cookies(page)).te_acces?.value).toBe(renouvele);
 });
 
 test("interface en anglais (cookie de langue)", async ({ page, context }) => {
@@ -147,7 +175,7 @@ test("redirection après connexion : une adresse externe déguisée est ignorée
   for (const suite of ["/%09/evil.example/x", "/%0a/evil.example/x", "%2F%2Fevil.example%2Fx", "/%5Cevil.example/x"]) {
     await page.context().clearCookies();
     await page.goto(`/connexion?suite=${suite}`);
-    await seConnecter(page, "public", "awa@exemple.cm");
+    await seConnecter(page, "awa@exemple.cm");
     await expect(page, suite).not.toHaveURL(/\/connexion/);
     expect(new URL(page.url()).host, suite).toBe("localhost:3107");
     await expect(page.getByText("PIRATE")).toHaveCount(0);

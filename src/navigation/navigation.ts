@@ -42,6 +42,7 @@ export function navigationCampus(t: Dictionnaire, roles: readonly RoleCampus[]):
       role: "FORMATEUR",
       titre: c.sectionFormateur,
       liens: [
+        { href: "/campus/formateur/classes", libelle: c.classesEnseignees, icone: School },
         { href: "/campus/formateur", libelle: c.depotsACorriger, icone: ClipboardCheck },
         { href: "/campus/formateur/notes", libelle: c.saisieNotes, icone: GraduationCap }
       ]

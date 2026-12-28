@@ -1,12 +1,9 @@
-import { ErreurKernel } from "@/kernel/server/kernelServeur";
 import type { RoleCampus } from "@/session/moi";
 
 /*
- * Règles pures du module comptes, séparées des Server Actions pour être testées
+ * Règles pures du module comptes, séparées des Server Actions et des routes pour être testées
  * (un fichier "use server" ne peut exporter que des fonctions asynchrones).
  */
-
-export const MOT_DE_PASSE_MIN = 8;
 
 /**
  * N'accepte qu'une adresse interne (« /campus/notes »). L'adresse est RÉSOLUE comme le ferait le
@@ -23,17 +20,6 @@ export function suiteSure(valeur: unknown): string | null {
   }
 }
 
-export type ErreurConnexion = "champsManquants" | "identifiantsIncorrects" | "bloque" | "refuse" | "indisponible" | "aucunCampus" | "campusIndisponible";
-
-/** Erreurs du Kernel → message neutre : on ne dit jamais quel identifiant est faux (CU53, 4a). */
-export function erreurConnexion(e: unknown): ErreurConnexion {
-  if (!(e instanceof ErreurKernel)) return "indisponible";
-  if (e.status === 400 || e.status === 401 || e.status === 404) return "identifiantsIncorrects";
-  if (e.status === 423 || e.status === 429) return "bloque";
-  if (e.status === 403) return "refuse";
-  return "indisponible";
-}
-
 /** Page d'arrivée d'un compte campus selon ses rôles dans l'institution choisie. */
 export function accueilCampus(roles: readonly RoleCampus[]): string {
   if (roles.includes("ETUDIANT")) return "/campus";
@@ -41,85 +27,90 @@ export function accueilCampus(roles: readonly RoleCampus[]): string {
   return "/institution";
 }
 
-export type ErreurInscriptionKernel = "emailUtilise" | "refuse" | "indisponible";
+/**
+ * Suppression du compte (CU02, 3a) : l'utilisateur doit saisir le mot de confirmation. Espaces
+ * autour et casse sont tolérés (« supprimer » vaut « SUPPRIMER ») ; rien d'autre.
+ */
+export function confirmationSuppressionValide(saisie: unknown, attendu: string): boolean {
+  return typeof saisie === "string" && saisie.trim().toUpperCase() === attendu;
+}
 
-/** Refus du Kernel à l'inscription : adresse déjà prise, données refusées, ou panne. */
-export function erreurInscription(e: unknown): ErreurInscriptionKernel {
-  if (!(e instanceof ErreurKernel)) return "indisponible";
-  if (e.status === 409 || /exist|already|déjà|utilis/i.test(`${e.code} ${e.message}`)) return "emailUtilise";
-  if (e.status >= 400 && e.status < 500) return "refuse";
+const avecSuite =(chemin: string, suite: string | null) => (suite ? `${chemin}?suite=${encodeURIComponent(suite)}` : chemin);
+
+/**
+ * Où envoyer l'utilisateur juste après la connexion. Un compte campus est membre d'au moins une
+ * institution (GET /api/moi) ; sinon c'est un compte public, qui doit avoir accepté la politique
+ * de confidentialité en vigueur (contrat comptes.yaml).
+ *
+ * @param institutions appartenances avec au moins un rôle ; null si notre API n'a pas répondu
+ * @param consentementRequis vrai si GET /api/comptes/moi le demande (compte public seulement)
+ */
+export function destinationApresConnexion(
+  institutions: readonly { institutionId: string; roles: readonly RoleCampus[] }[] | null,
+  consentementRequis: boolean,
+  suite: string | null,
+  institutionVoulue: string | null = null
+): { chemin: string; institutionId?: string } {
+  const campus = (institutions ?? []).filter(i => i.roles.length > 0);
+  // Campus déjà choisi avant un passage par YowAuth (second facteur) : pas de nouveau choix.
+  const voulu = campus.find(i => i.institutionId === institutionVoulue);
+  if (voulu) return { chemin: suite ?? accueilCampus(voulu.roles), institutionId: voulu.institutionId };
+  if (campus.length > 1) return { chemin: avecSuite("/choix-campus", suite) };
+  if (campus.length === 1) return { chemin: suite ?? accueilCampus(campus[0].roles), institutionId: campus[0].institutionId };
+  if (consentementRequis) return { chemin: avecSuite("/consentement", suite) };
+  return { chemin: suite ?? "/" };
+}
+
+// ----- Export des données (CU02, étapes 3-4)
+
+/** Refus du téléchargement d'une archive, affiché sur le profil (/compte?export=…). */
+export const REFUS_EXPORT = ["nonPret", "echec", "expire", "introuvable", "indisponible"] as const;
+export type RefusExport = (typeof REFUS_EXPORT)[number];
+
+const REFUS_PAR_CODE: Record<string, RefusExport> = {
+  EXPORT_NON_PRET: "nonPret",
+  EXPORT_ECHEC: "echec",
+  EXPORT_EXPIRE: "expire",
+  RESSOURCE_INTROUVABLE: "introuvable"
+};
+
+/** Code d'erreur de l'API (contrat comptes.yaml) → refus affichable. */
+export function refusExport(code: string | undefined, status: number | undefined): RefusExport {
+  if (code && REFUS_PAR_CODE[code]) return REFUS_PAR_CODE[code];
+  if (status === 404) return "introuvable";
+  if (status === 410) return "expire";
   return "indisponible";
 }
 
-/** Refus du Kernel au changement de mot de passe : mot de passe refusé, ou lien expiré. */
-export function erreurReinitialisation(e: unknown): "refuse" | "expire" | "indisponible" {
-  if (!(e instanceof ErreurKernel) || e.status >= 500) return "indisponible";
-  // 400 sans mention du jeton : c'est le mot de passe qui est refusé (politique du Kernel).
-  if (e.status === 400 && !/token|jeton|expir/i.test(`${e.code} ${e.message}`)) return "refuse";
-  return "expire";
+/** Lit le paramètre ?export= du profil ; toute autre valeur est ignorée. */
+export function lireRefusExport(valeur: unknown): RefusExport | null {
+  return typeof valeur === "string" && (REFUS_EXPORT as readonly string[]).includes(valeur) ? (valeur as RefusExport) : null;
 }
 
-/** Libellé d'un compte à réinitialiser : identifiant et e-mail, sans doublon. */
-export function libelleCompte(c: { contextId: string; username?: string | null; email?: string | null }): string {
-  return [c.username, c.email].filter((v): v is string => !!v).filter((v, i, t) => t.indexOf(v) === i).join(" · ") || c.contextId;
+/** Identifiant d'export (UUID) : rien d'autre n'est relayé vers l'API. */
+export function identifiantExportValide(valeur: unknown): valeur is string {
+  return typeof valeur === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(valeur);
 }
 
-/** Refus du Kernel au changement de mot de passe d'un utilisateur connecté. */
-export function erreurChangementMotDePasse(e: unknown): "actuelIncorrect" | "refuse" | "indisponible" {
-  if (!(e instanceof ErreurKernel) || e.status >= 500) return "indisponible";
-  if (e.status === 401 || e.status === 403) return "actuelIncorrect";
-  if (/current|actuel|incorrect|invalid credential|wrong|bad credential/i.test(`${e.code} ${e.message}`)) return "actuelIncorrect";
-  return "refuse";
-}
-
-/** Contexte de connexion renvoyé par POST /api/auth/discover-contexts (un par compte du Kernel). */
-export type ContexteConnexion = {
-  contextId: string;
-  organizations?: { organizationId?: string | null; organizationCode?: string | null }[] | null;
-};
-
-/**
- * Connexion campus (CU53, RF-CPT-02) : deux comptes campus peuvent avoir le même e-mail dans deux
- * institutions. Le code d'institution saisi désigne l'organisation Kernel de l'institution : on
- * garde le seul contexte qui y donne accès. Aucun, ou plusieurs (ambigu) : null.
- */
-export function contexteCampus(contextes: readonly ContexteConnexion[], codeInstitution: string): { contextId: string; organizationId: string } | null {
-  const code = codeInstitution.trim().toUpperCase();
-  if (!code) return null;
-  const trouves = contextes.flatMap(c => (c.organizations ?? [])
-    .filter(o => o.organizationId && o.organizationCode?.trim().toUpperCase() === code)
-    .map(o => ({ contextId: c.contextId, organizationId: o.organizationId as string })));
-  return trouves.length === 1 ? trouves[0] : null;
-}
-
-/** Accord donné à l'inscription, gardé dans un cookie httpOnly jusqu'à la première connexion. */
-export type AccordInscription = { email: string; le: string };
-
-const normaliser = (email: string) => email.trim().toLowerCase();
-
-export function ecrireAccordInscription(email: string, le: Date = new Date()): string {
-  return JSON.stringify({ email: normaliser(email), le: le.toISOString() } satisfies AccordInscription);
-}
-
-export function lireAccordInscription(valeur: string | undefined): AccordInscription | null {
-  if (!valeur) return null;
+/** Lien de téléchargement délivré par l'API : http(s) seulement. */
+export function lienTelechargementSur(url: string): URL | null {
   try {
-    const v: unknown = JSON.parse(valeur);
-    if (typeof v === "object" && v !== null && typeof (v as AccordInscription).email === "string" && typeof (v as AccordInscription).le === "string") {
-      return v as AccordInscription;
-    }
-  } catch { /* cookie illisible ou ancien format (date seule) : aucun accord */ }
-  return null;
+    const u = new URL(url);
+    return u.protocol === "http:" || u.protocol === "https:" ? u : null;
+  } catch {
+    return null;
+  }
 }
 
-/**
- * L'accord donné à l'inscription vaut pour l'utilisateur connecté si et seulement si :
- * - il a été donné par CE compte (même e-mail que le jeton) : sur un ordinateur partagé, B ne doit
- *   pas hériter de l'accord de A ;
- * - il est postérieur à l'entrée en vigueur de la politique (la page affichait alors cette version).
- */
-export function accordInscriptionValable(accord: AccordInscription | null, emailJeton: string | null | undefined, enVigueurDepuis: string): boolean {
-  if (!accord || !emailJeton || normaliser(accord.email) !== normaliser(emailJeton)) return false;
-  const le = Date.parse(accord.le), vigueur = Date.parse(enVigueurDepuis);
-  return Number.isFinite(le) && Number.isFinite(vigueur) && le >= vigueur;
+/** Taille lisible d'une archive (« 12 Ko », « 1,4 Mo »). */
+export function tailleLisible(octets: number, langue: "fr" | "en"): string {
+  const unites = langue === "en" ? ["B", "KB", "MB", "GB"] : ["o", "Ko", "Mo", "Go"];
+  let valeur = Math.max(0, octets);
+  let i = 0;
+  while (valeur >= 1024 && i < unites.length - 1) {
+    valeur /= 1024;
+    i++;
+  }
+  const format = new Intl.NumberFormat(langue === "en" ? "en-GB" : "fr-FR", { maximumFractionDigits: i === 0 || valeur >= 10 ? 0 : 1 });
+  return `${format.format(valeur)} ${unites[i]}`;
 }

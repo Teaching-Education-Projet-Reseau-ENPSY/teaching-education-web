@@ -11,6 +11,7 @@ export const structure = {
     menu: "Menu",
     ouvrirMenu: "Ouvrir le menu",
     piedDescription: "Formations à l'unité, campus privés des institutions, documents vérifiables. Paiement Mobile Money, prix en FCFA.",
+    aide: "Aide",
     piedMarche: "Le marché",
     piedCredits: "Teaching/Education, projet académique ENSPY, cours de réseaux."
   },
@@ -25,6 +26,7 @@ export const structure = {
     mesClasses: "Mes classes",
     devoirs: "Devoirs",
     mesNotes: "Mes notes",
+    classesEnseignees: "Classes enseignées",
     depotsACorriger: "Dépôts à corriger",
     saisieNotes: "Saisie des notes",
     tableauDeBord: "Tableau de bord",

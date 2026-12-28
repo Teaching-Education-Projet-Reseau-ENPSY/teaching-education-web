@@ -27,6 +27,14 @@ describe("appelKernelServeur", () => {
     expect(h.get("Authorization")).toBe("Bearer at");
     expect(JSON.parse(String(init.body))).toEqual({ refreshToken: "rt" });
   });
+  it("tenant de la session (venu de YowAuth) prioritaire sur KERNEL_TENANT_ID", async () => {
+    vi.stubEnv("KERNEL_TENANT_ID", "tenant-env");
+    const f = fauxKernel(200, { success: true, data: {} });
+    await appelKernelServeur("/api/users/me", { methode: "GET", jeton: "at", tenant: "tenant-session", schema: z.unknown() });
+    expect(new Headers(f.mock.calls[0][1].headers).get("X-Tenant-Id")).toBe("tenant-session");
+    await appelKernelServeur("/api/users/me", { methode: "GET", jeton: "at", schema: z.unknown() });
+    expect(new Headers(f.mock.calls[1][1].headers).get("X-Tenant-Id")).toBe("tenant-env");
+  });
   it("déballe l'enveloppe { success, data } et valide la réponse", async () => {
     fauxKernel(200, { success: true, data: { accessToken: "a" } });
     await expect(appelKernelServeur("/x", { schema: z.object({ accessToken: z.string() }) })).resolves.toEqual({ accessToken: "a" });

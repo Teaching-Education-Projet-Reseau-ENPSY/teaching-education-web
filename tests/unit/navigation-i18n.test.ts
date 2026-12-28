@@ -14,6 +14,12 @@ describe("navigation du campus selon les rôles (GET /api/moi)", () => {
   it("un compte qui cumule les rôles voit une section par rôle, dans un ordre fixe", () => {
     expect(navigationCampus(t, ["ADMINISTRATEUR", "ETUDIANT"]).map(x => x.role)).toEqual(["ETUDIANT", "ADMINISTRATEUR"]);
   });
+  it("un formateur gère ses classes depuis son espace ; la page d'une classe y reste active", () => {
+    const [s] = navigationCampus(t, ["FORMATEUR"]);
+    expect(s.liens[0]).toMatchObject({ href: "/campus/formateur/classes", libelle: "Classes enseignées" });
+    expect(estActif("/campus/formateur/classes/c-1", "/campus/formateur/classes")).toBe(true);
+    expect(estActif("/campus/formateur/classes/c-1", "/campus/formateur")).toBe(false);
+  });
   it("aucun rôle : aucune entrée", () => expect(navigationCampus(t, [])).toEqual([]));
   it("lien actif : la page et ses sous-pages, sauf pour une racine d'espace", () => {
     expect(estActif("/institution/membres/12", "/institution/membres")).toBe(true);

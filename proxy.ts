@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { COOKIE_ACCES, COOKIE_INSTITUTION, COOKIE_RENOUVELLEMENT, optionsCookie } from "@/session/cookies";
+import { COOKIE_ACCES, COOKIE_RENOUVELLEMENT, COOKIE_TENANT, COOKIES_SESSION, optionsCookie } from "@/session/cookies";
 import { renouvellementKernel } from "@/session/jetons";
 import { doitRenouveler, estChargementPage, estEspacePrive } from "@/session/renouvellement";
 
@@ -18,10 +18,10 @@ export async function proxy(requete: NextRequest) {
   const chargementPage = estChargementPage(requete.headers);
   if (doitRenouveler(acces, renouvellement, chargementPage) && renouvellement) {
     try {
-      const j = await renouvellementKernel(renouvellement);
+      const j = await renouvellementKernel(renouvellement, requete.cookies.get(COOKIE_TENANT)?.value);
       acces = j.acces;
-      aPoser.push({ nom: COOKIE_ACCES, valeur: j.acces, maxAge: j.accesExpireDans },
-        { nom: COOKIE_RENOUVELLEMENT, valeur: j.renouvellement, maxAge: j.renouvellementExpireDans });
+      aPoser.push({ nom: COOKIE_ACCES, valeur: j.acces, maxAge: j.accesExpireDans });
+      if (j.renouvellement) aPoser.push({ nom: COOKIE_RENOUVELLEMENT, valeur: j.renouvellement, maxAge: j.renouvellementExpireDans });
     } catch {
       // Renouvellement refusé ou Kernel injoignable : sur un chargement de page, la session est
       // terminée ; sur une requête parallèle, on laisse une requête voisine avoir renouvelé.
@@ -38,11 +38,11 @@ export async function proxy(requete: NextRequest) {
   } else {
     // La page rendue juste après doit voir le NOUVEAU jeton : on réécrit aussi la requête.
     for (const c of aPoser) requete.cookies.set(c.nom, c.valeur);
-    if (aEffacer) for (const nom of [COOKIE_ACCES, COOKIE_RENOUVELLEMENT, COOKIE_INSTITUTION]) requete.cookies.delete(nom);
+    if (aEffacer) for (const nom of COOKIES_SESSION) requete.cookies.delete(nom);
     reponse = NextResponse.next({ request: { headers: requete.headers } });
   }
   for (const c of aPoser) reponse.cookies.set(c.nom, c.valeur, optionsCookie(c.maxAge));
-  if (aEffacer) for (const nom of [COOKIE_ACCES, COOKIE_RENOUVELLEMENT, COOKIE_INSTITUTION]) reponse.cookies.delete(nom);
+  if (aEffacer) for (const nom of COOKIES_SESSION) reponse.cookies.delete(nom);
   return reponse;
 }
 

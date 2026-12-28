@@ -1,5 +1,6 @@
 "use client";
 import { z } from "zod";
+import { cheminSortie, motifFermeture } from "@/session/fermeture";
 import { lireErreur } from "./erreurs";
 
 /**
@@ -7,6 +8,9 @@ import { lireErreur } from "./erreurs";
  * l'institution). Lève ErreurAppelApi : testez `e.code` (codes stables de l'API).
  *
  *   const page = await apiClient("/api/campus/classes", { schema: PageClasses });
+ *
+ * Compte supprimé ou suspendu (403 COMPTE_SUPPRIME / COMPTE_SUSPENDU) : le navigateur part fermer
+ * la session (/api/auth/sortie) ; l'erreur est levée quand même, pour arrêter l'écran en cours.
  */
 export async function apiClient<T>(chemin: string, options: {
   schema: z.ZodType<T>;
@@ -20,7 +24,12 @@ export async function apiClient<T>(chemin: string, options: {
     body: options.corps === undefined ? undefined : JSON.stringify(options.corps),
     signal: options.signal
   });
-  if (!reponse.ok) throw await lireErreur(reponse);
+  if (!reponse.ok) {
+    const erreur = await lireErreur(reponse);
+    const motif = motifFermeture(erreur);
+    if (motif) window.location.assign(cheminSortie(motif));
+    throw erreur;
+  }
   if (reponse.status === 204) return options.schema.parse(undefined);
   return options.schema.parse(await reponse.json());
 }

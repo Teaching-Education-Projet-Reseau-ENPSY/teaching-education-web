@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { appelKernelServeur } from "@/kernel/server/kernelServeur";
-import { COOKIE_ACCES } from "./cookies";
+import { COOKIE_ACCES, COOKIE_TENANT } from "./cookies";
 
 /** Profil de l'utilisateur connecté (GET /api/users/me du Kernel, schéma UserAccountResponse). */
 export const Profil = z.object({
@@ -16,7 +16,8 @@ export type Profil = z.infer<typeof Profil>;
 
 /** Lu côté serveur avec le jeton du cookie : le navigateur n'appelle jamais le Kernel pour cela. */
 export async function profilCourant(): Promise<Profil | null> {
-  const jeton = (await cookies()).get(COOKIE_ACCES)?.value;
+  const magasin = await cookies();
+  const jeton = magasin.get(COOKIE_ACCES)?.value;
   if (!jeton) return null;
-  return appelKernelServeur("/api/users/me", { methode: "GET", jeton, schema: Profil });
+  return appelKernelServeur("/api/users/me", { methode: "GET", jeton, tenant: magasin.get(COOKIE_TENANT)?.value, schema: Profil });
 }

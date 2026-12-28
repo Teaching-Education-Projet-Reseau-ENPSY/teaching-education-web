@@ -40,8 +40,8 @@ describe("doitRenouveler (proxy)", () => {
 });
 
 describe("espaces privés", () => {
-  it.each(["/campus", "/campus/notes", "/institution/membres", "/choix-campus"])("%s exige une session", (c) => expect(estEspacePrive(c)).toBe(true));
-  it.each(["/", "/catalogue", "/connexion", "/campusx", "/socle-campus"])("%s reste public", (c) => expect(estEspacePrive(c)).toBe(false));
+  it.each(["/campus", "/campus/notes", "/institution/membres", "/choix-campus", "/compte", "/consentement"])("%s exige une session", (c) => expect(estEspacePrive(c)).toBe(true));
+  it.each(["/", "/catalogue", "/connexion", "/auth/callback", "/api/auth/sso/start", "/campusx", "/socle-campus"])("%s reste public", (c) => expect(estEspacePrive(c)).toBe(false));
 });
 
 describe("relais /api/te vers notre API", () => {

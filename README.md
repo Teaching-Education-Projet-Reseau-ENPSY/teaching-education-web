@@ -19,7 +19,7 @@ npm run dev
 
 ## Kernel
 
-Services consommés : `auth,file,notification`
+Services consommés : `auth,file,notification`. Connexion par YowAuth (SSO Yowyob) : voir `docs/SOCLE.md`, variables `YOWAUTH_URL` et `YOWAUTH_REDIRECT_URI`.
 
 Ne jamais exposer une API key Kernel serveur dans le navigateur. Les variables `NEXT_PUBLIC_*` sont publiques.
 
