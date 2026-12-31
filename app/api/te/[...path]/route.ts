@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cheminApiAutorise, urlApi } from "@/api/config";
-import { COOKIE_ACCES, COOKIE_INSTITUTION } from "@/session/cookies";
+import { COOKIE_INSTITUTION, lireAcces } from "@/session/cookies";
 
 /**
  * Relais navigateur → notre API (teaching-education-api). Le navigateur ne détient pas le jeton
@@ -22,7 +22,7 @@ async function relayer(requete: NextRequest, { params }: Contexte) {
     const v = requete.headers.get(nom);
     if (v) entetes.set(nom, v);
   }
-  const jeton = requete.cookies.get(COOKIE_ACCES)?.value;
+  const jeton = lireAcces(requete.cookies);
   if (jeton) entetes.set("Authorization", `Bearer ${jeton}`);
   const institution = requete.cookies.get(COOKIE_INSTITUTION)?.value;
   if (institution) entetes.set("X-Institution-Id", institution);

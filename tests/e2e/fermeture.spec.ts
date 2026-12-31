@@ -76,7 +76,7 @@ test("lien forgé vers la fermeture : un compte actif reste connecté", async ({
   await expect(page).toHaveURL("/");
   await page.goto("/api/auth/sortie?motif=compte-supprime");
   await expect(page).toHaveURL("/");
-  expect(await cookies(page)).toHaveProperty("te_acces");
+  expect(await cookies(page)).toHaveProperty(["te_acces.0"]);
   expect((await journal()).journal.some(e => e.chemin === "/api/auth/logout")).toBe(false);
 });
 

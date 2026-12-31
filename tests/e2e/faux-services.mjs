@@ -31,6 +31,16 @@ const INTERDITES = ["/api/auth/login", "/api/auth/sign-up", "/api/auth/register"
 const journal = [];
 const violations = [];
 let dureeJeton = 3600;
+// Rotation des jetons de renouvellement (note Yowyob) : chaque usage en rend un nouveau et
+// révoque l'ancien. Chaque jeton émis est unique (« rt-<sub>[~org]!<n> »).
+const revoques = new Set();
+let emis = 0;
+const nouveauRenouvellement = base => `${base}!${++emis}`;
+const sujetRenouvellement = rt => String(rt).replace(/^rt-/, "").split(/[~!]/)[0];
+// Délai de réponse de /api/auth/refresh (ms), pour faire se croiser deux renouvellements.
+let delaiRenouvellement = 0;
+// Taille ajoutée au jeton d'accès (claim permissions), pour simuler le jeton du Kernel de plus de 8 Ko.
+let rembourrage = 0;
 // Module comptes (contrat comptes.yaml) : politique en vigueur et consentements enregistrés.
 const POLITIQUE = { version: "2026-12", enVigueurDepuis: "2026-12-01" };
 const COMPTES_PUBLICS = new Set(["u-public", "u-nouveau", "u-vendeur"]);
@@ -83,7 +93,7 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
 // Organisation Kernel de la session de chaque utilisateur (claim organizationId) : posée à la
 // connexion, changée par switch-context, gardée par le renouvellement.
 const orgCourante = new Map();
-const jeton = (sub, duree) => `${b64({ alg: "none" })}.${b64({ sub, email: EMAILS[sub] ?? `${sub}@exemple.cm`, preferredUsername: sub, tenantId: "t", organizationId: orgCourante.get(sub) ?? null, exp: Math.floor(Date.now() / 1000) + duree })}.sig`;
+const jeton = (sub, duree) => `${b64({ alg: "none" })}.${b64({ sub, email: EMAILS[sub] ?? `${sub}@exemple.cm`, preferredUsername: sub, tenantId: "t", organizationId: orgCourante.get(sub) ?? null, exp: Math.floor(Date.now() / 1000) + duree, ...(rembourrage ? { permissions: "p".repeat(rembourrage) } : {}) })}.sig`;
 const contenuJeton = req => { try { return JSON.parse(Buffer.from((req.headers.authorization ?? "").split(".")[1] ?? "", "base64url").toString()); } catch { return {}; } };
 const lireBrut = req => new Promise(r => { let d = ""; req.on("data", c => (d += c)); req.on("end", () => r(d)); });
 const enJson = brut => { try { return brut ? JSON.parse(brut) : {}; } catch { return {}; } };
@@ -122,7 +132,7 @@ function echangerCode(req, res, brut) {
   res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
   res.end(JSON.stringify({
     access_token: jeton(c.sub, dureeJeton), token_type: "Bearer", expires_in: dureeJeton,
-    refresh_token: `rt-${c.sub}`, refresh_expires_in: 1209600, scope: "openid",
+    refresh_token: nouveauRenouvellement(`rt-${c.sub}`), refresh_expires_in: 1209600, scope: "openid",
     tenant_id: "t", organization_id: compte?.organisation ?? null, agency_id: null, user_id: c.sub
   }));
 }
@@ -162,7 +172,7 @@ function routeContextes(req, res, chemin, corps) {
     if (contextesTest.mfa.includes(corps.organizationId)) return ok(res, { nextStep: "CONFIRM_MFA", mfaToken: "mfa-test" });
     orgCourante.set(sub, corps.organizationId);
     return ok(res, { nextStep: "DONE", selectedTenantId: "t", selectedOrganizationId: corps.organizationId, selectedAgencyId: corps.agencyId,
-      session: { accessToken: jeton(sub, 3600), expiresInSeconds: 3600, refreshToken: `rt-${sub}~${corps.organizationId}`, refreshExpiresInSeconds: 86400 } });
+      session: { accessToken: jeton(sub, 3600), expiresInSeconds: 3600, refreshToken: nouveauRenouvellement(`rt-${sub}~${corps.organizationId}`), refreshExpiresInSeconds: 86400 } });
   }
   return ko(res, 404, "Inconnu");
 }
@@ -175,6 +185,7 @@ http.createServer(async (req, res) => {
   // Points de contrôle des tests (hors contrat).
   if (chemin === "/_test/journal") return json(res, 200, { journal, violations });
   if (chemin === "/_test/duree-jeton") { dureeJeton = corps.secondes; return json(res, 200, {}); }
+  if (chemin === "/_test/renouvellement") { delaiRenouvellement = corps.delai ?? 0; rembourrage = corps.rembourrage ?? 0; for (const rt of corps.revoquer ?? []) revoques.add(rt); return json(res, 200, {}); }
   if (chemin === "/_test/etat-compte") { if (corps.code) comptesFermes.set(corps.sub, corps.code); else comptesFermes.delete(corps.sub); return json(res, 200, {}); }
   // Fige (figee: true) ou change l'état de la dernière demande d'export d'un compte.
   if (chemin === "/_test/export") { const e = exportsDe(corps.sub)[0]; if (e) Object.assign(e, corps.modif); return json(res, 200, {}); }
@@ -182,7 +193,7 @@ http.createServer(async (req, res) => {
   // Panne simulée de l'API : toute lecture (GET) dont le chemin commence par un de ces préfixes répond 503.
   if (chemin === "/_test/pannes") { pannes = corps.prefixes ?? []; return json(res, 200, {}); }
   if (chemin === "/_test/contextes") { contextesTest.mfa = corps.mfa ?? []; contextesTest.nonEligibles = corps.nonEligibles ?? []; return json(res, 200, {}); }
-  if (chemin === "/_test/reinitialiser") { pannes = []; contextesTest.mfa = []; contextesTest.nonEligibles = []; orgCourante.clear(); exportsDonnees.clear(); journal.length = 0; violations.length = 0; dureeJeton = 3600; codes.clear(); comptesFermes.clear(); consentementsInitiaux(); ressourcesInitiales(); classesInitiales(); programmesInitiaux(); return json(res, 200, {}); }
+  if (chemin === "/_test/reinitialiser") { pannes = []; contextesTest.mfa = []; contextesTest.nonEligibles = []; orgCourante.clear(); exportsDonnees.clear(); journal.length = 0; violations.length = 0; dureeJeton = 3600; revoques.clear(); delaiRenouvellement = 0; rembourrage = 0; codes.clear(); comptesFermes.clear(); consentementsInitiaux(); ressourcesInitiales(); classesInitiales(); programmesInitiaux(); return json(res, 200, {}); }
 
   journal.push({ service: "kernel", chemin, cleApi: req.headers["x-api-key"] ?? null, tenant: req.headers["x-tenant-id"] ?? null });
   if (chemin === "/oauth2/token" && req.method === "POST") return echangerCode(req, res, brut);
@@ -198,8 +209,11 @@ http.createServer(async (req, res) => {
 
   switch (chemin) {
     case "/api/auth/refresh": {
-      const sub = String(corps.refreshToken).replace(/^rt-/, "").split("~")[0];
-      return ok(res, { accessToken: jeton(sub, 3600), refreshToken: `rt-${sub}`, accessExpiresInSeconds: 3600, refreshExpiresInSeconds: 86400 });
+      const rt = String(corps.refreshToken);
+      if (revoques.has(rt)) return ko(res, 401, "Jeton de renouvellement révoqué.", "INVALID_REFRESH_TOKEN");
+      revoques.add(rt);
+      if (delaiRenouvellement) await new Promise(r => setTimeout(r, delaiRenouvellement));
+      return ok(res, { accessToken: jeton(sujetRenouvellement(rt), 3600), refreshToken: nouveauRenouvellement(rt.split("!")[0]), accessExpiresInSeconds: 3600, refreshExpiresInSeconds: 86400 });
     }
     case "/api/auth/logout": journal.push({ service: "kernel", chemin: "logout", parametres: { refreshToken: String(corps.refreshToken) } }); return ok(res, null);
     case "/api/users/me": {
@@ -573,7 +587,7 @@ function routePublique(req, res, erreurApi) {
 // ------------------------------------------------------------------ fausse API (contrat socle.yaml)
 http.createServer(async (req, res) => {
   const auth = req.headers.authorization ?? "";
-  journal.push({ service: "api", chemin: req.url, institution: req.headers["x-institution-id"] ?? null, jeton: auth.startsWith("Bearer "), organisation: contenuJeton(req).organizationId ?? null });
+  journal.push({ service: "api", chemin: req.url, institution: req.headers["x-institution-id"] ?? null, jeton: auth.startsWith("Bearer "), tailleJeton: auth.startsWith("Bearer ") ? auth.length - 7 : 0, organisation: contenuJeton(req).organizationId ?? null });
   const archive = /^\/api\/public\/comptes\/exports\/([0-9a-f-]{36})\/archive\?expire=(\d+)&signature=([\w-]+)$/.exec(req.url);
   if (archive) {
     if (auth) violations.push({ chemin: req.url, raison: "jeton envoyé au lien signé" });

@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 
 const KERNEL = "http://localhost:9101";
 export const PORTAIL = "http://localhost:9103";
-type Entree = { service: string; chemin: string; institution?: string | null; jeton?: boolean; tenant?: string | null; cleApi?: string | null; prompt?: string | null; parametres?: Record<string, string>; retour?: string | null; corps?: unknown; organisation?: string | null };
+type Entree = { service: string; chemin: string; institution?: string | null; jeton?: boolean; tailleJeton?: number; tenant?: string | null; cleApi?: string | null; prompt?: string | null; parametres?: Record<string, string>; retour?: string | null; corps?: unknown; organisation?: string | null };
 type Journal = { journal: Entree[]; violations: unknown[] };
 
 export async function journal(): Promise<Journal> {
@@ -19,6 +19,10 @@ export async function contextes(reglages: { mfa?: string[]; nonEligibles?: strin
 /** Panne simulée de notre API : les lectures (GET) sous ces préfixes répondent 503. */
 export async function pannes(prefixes: string[]) {
   await fetch(`${KERNEL}/_test/pannes`, { method: "POST", body: JSON.stringify({ prefixes }) });
+}
+/** Renouvellement simulé : délai de réponse (ms), taille ajoutée au jeton d'accès, jetons à révoquer. */
+export async function renouvellement(reglages: { delai?: number; rembourrage?: number; revoquer?: string[] }) {
+  await fetch(`${KERNEL}/_test/renouvellement`, { method: "POST", body: JSON.stringify(reglages) });
 }
 export async function dureeJeton(secondes: number) {
   await fetch(`${KERNEL}/_test/duree-jeton`, { method: "POST", body: JSON.stringify({ secondes }) });

@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
 import { institution } from "@/features/comptes/api-institutions";
 import { listWorkContexts, switchWorkContext, type SsoTokens } from "@/kernel/server/yowauth-sso";
-import { COOKIE_ACCES, COOKIE_RENOUVELLEMENT, COOKIE_TENANT, optionsCookie } from "./cookies";
+import { COOKIE_RENOUVELLEMENT, COOKIE_TENANT, lireAcces, optionsCookie, poserAcces } from "./cookies";
 import { deconnexionKernel, jetonsSso } from "./jetons";
 import { choixDuContexte, configSso, contexteDeLInstitution } from "./sso";
 
@@ -56,7 +56,7 @@ export async function changementOrganisation(institutionId: string, courante: Se
 /** Depuis une Server Action : change d'organisation et pose les nouveaux cookies de session. */
 export async function alignerOrganisation(institutionId: string): Promise<Changement["etat"]> {
   const magasin = await cookies();
-  const acces = magasin.get(COOKIE_ACCES)?.value;
+  const acces = lireAcces(magasin);
   if (!acces) return "impossible";
   const resultat = await changementOrganisation(institutionId, {
     acces,
@@ -65,7 +65,7 @@ export async function alignerOrganisation(institutionId: string): Promise<Change
   });
   if (resultat.etat === "change") {
     const jetons = jetonsSso({ ...resultat.session, userId: "" });
-    magasin.set(COOKIE_ACCES, jetons.acces, optionsCookie(jetons.accesExpireDans));
+    poserAcces(magasin, jetons.acces, jetons.accesExpireDans, magasin);
     if (jetons.renouvellement) magasin.set(COOKIE_RENOUVELLEMENT, jetons.renouvellement, optionsCookie(jetons.renouvellementExpireDans));
     else magasin.delete(COOKIE_RENOUVELLEMENT);
     magasin.set(COOKIE_TENANT, resultat.session.tenantId, optionsCookie(jetons.renouvellementExpireDans));

@@ -26,7 +26,7 @@ test("sans la confirmation exacte, rien n'est envoyé (CU02, 3b)", async ({ page
   await supprimer(page, "oui");
   await expect(page.getByRole("alert").filter({ hasText: /exactement le mot demandé/ })).toBeVisible();
   expect(await demandes()).toHaveLength(0);
-  expect(await cookies(page)).toHaveProperty("te_acces");
+  expect(await cookies(page)).toHaveProperty(["te_acces.0"]);
 });
 
 test("suppression effectuée : session fermée, page d'explication", async ({ page }) => {
@@ -47,7 +47,7 @@ test("versement en cours : suppression différée, affichée sur le profil, sess
   await expect(panneau.getByText("Suppression en attente")).toBeVisible();
   await expect(panneau).toContainText("versement en cours");
   await expect(panneau.getByRole("button")).toHaveCount(0);
-  expect(await cookies(page)).toHaveProperty("te_acces");
+  expect(await cookies(page)).toHaveProperty(["te_acces.0"]);
 });
 
 test("compte campus : pas de suppression ici, ses données relèvent de l'institution", async ({ page }) => {

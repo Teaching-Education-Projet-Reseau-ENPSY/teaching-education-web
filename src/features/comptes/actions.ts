@@ -2,7 +2,7 @@
 import { cookies } from "next/headers";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { ErreurAppelApi } from "@/api/erreurs";
-import { COOKIE_ACCES, COOKIE_INSTITUTION, COOKIE_RENOUVELLEMENT, COOKIE_TENANT, COOKIES_SESSION, optionsCookie } from "@/session/cookies";
+import { COOKIE_INSTITUTION, COOKIE_RENOUVELLEMENT, COOKIE_TENANT, cookiesSession, lireAcces, optionsCookie } from "@/session/cookies";
 import { deconnexionKernel } from "@/session/jetons";
 import { alignerOrganisation } from "@/session/organisation";
 import { moi } from "@/session/serveur";
@@ -47,8 +47,8 @@ export async function choisirInstitution(formulaire: FormData): Promise<void> {
 export async function deconnecter(): Promise<void> {
   const magasin = await cookies();
   const renouvellement = magasin.get(COOKIE_RENOUVELLEMENT)?.value;
-  if (renouvellement) await deconnexionKernel(magasin.get(COOKIE_ACCES)?.value, renouvellement, magasin.get(COOKIE_TENANT)?.value);
-  for (const nom of COOKIES_SESSION) magasin.delete(nom);
+  if (renouvellement) await deconnexionKernel(lireAcces(magasin), renouvellement, magasin.get(COOKIE_TENANT)?.value);
+  for (const nom of cookiesSession(magasin)) magasin.delete(nom);
   redirect(adresseSortie("/"));
 }
 

@@ -14,7 +14,7 @@ test("connexion par YowAuth : PKCE S256, session en cookies httpOnly, puis déco
   const depart = (await journal()).journal.find(e => e.service === "portail" && e.chemin === "/authorize");
   expect(depart?.parametres).toMatchObject({ response_type: "code", client_id: "teaching-education-web-test", redirect_uri: "http://localhost:3107/auth/callback", code_challenge_method: "S256" });
   const c = await cookies(page);
-  for (const nom of ["te_acces", "te_renouvellement", "te_tenant"]) expect(c[nom]?.httpOnly, nom).toBe(true);
+  for (const nom of ["te_acces.0", "te_renouvellement", "te_tenant"]) expect(c[nom]?.httpOnly, nom).toBe(true);
   expect(c.te_tenant.value).toBe("t");
   expect(c).not.toHaveProperty("te_sso");
   expect(await page.evaluate(() => document.cookie)).not.toContain("te_");
@@ -47,7 +47,7 @@ test("retour falsifié (state différent) : refusé avant tout échange de code,
   await page.goto("/auth/callback?code=vole&state=pirate");
   await expect(page).toHaveURL("/connexion?erreur=invalide");
   await expect(page.getByRole("alert").filter({ hasText: /plus valable/ })).toBeVisible();
-  expect(await cookies(page)).not.toHaveProperty("te_acces");
+  expect(await cookies(page)).not.toHaveProperty(["te_acces.0"]);
   expect(await echanges()).toBe(0);
 });
 
@@ -55,7 +55,7 @@ test("retour sans connexion en attente (autre navigateur, délai dépassé) : me
   await page.goto("/auth/callback?code=x&state=y");
   await expect(page).toHaveURL("/connexion?erreur=expiree");
   await expect(page.getByRole("alert").filter({ hasText: /trop de temps/ })).toBeVisible();
-  expect(await cookies(page)).not.toHaveProperty("te_acces");
+  expect(await cookies(page)).not.toHaveProperty(["te_acces.0"]);
 });
 
 test("refus sur le portail : message, aucune session", async ({ page }) => {
@@ -63,7 +63,7 @@ test("refus sur le portail : message, aucune session", async ({ page }) => {
   await page.getByRole("link", { name: "Se connecter avec Yowyob" }).click();
   await page.getByRole("link", { name: "Refuser" }).click();
   await expect(page).toHaveURL("/connexion?erreur=refusee");
-  expect(await cookies(page)).not.toHaveProperty("te_acces");
+  expect(await cookies(page)).not.toHaveProperty(["te_acces.0"]);
 });
 
 test("rechargement de la page de retour : pas de second échange, la session reste ouverte", async ({ page }) => {
@@ -75,7 +75,7 @@ test("rechargement de la page de retour : pas de second échange, la session res
   await page.goto(retour);
   await expect(page).toHaveURL("/");
   expect(await echanges()).toBe(1);
-  expect(await cookies(page)).toHaveProperty("te_acces");
+  expect(await cookies(page)).toHaveProperty(["te_acces.0"]);
 });
 
 test("espace privé sans session : connexion, puis retour à la page demandée", async ({ page }) => {
@@ -154,11 +154,11 @@ test("jeton proche de l'expiration : renouvelé une seule fois, au chargement de
   await page.waitForLoadState("load");
   const renouvellements = async () => (await journal()).journal.filter(e => e.chemin === "/api/auth/refresh").length;
   expect(await renouvellements()).toBe(1);
-  const renouvele = (await cookies(page)).te_acces?.value;
+  const renouvele = (await cookies(page))["te_acces.0"]?.value;
   // Le jeton renouvelé dure 1 heure : les pages suivantes ne renouvellent plus.
   await page.goto("/socle");
   expect(await renouvellements()).toBe(1);
-  expect((await cookies(page)).te_acces?.value).toBe(renouvele);
+  expect((await cookies(page))["te_acces.0"]?.value).toBe(renouvele);
 });
 
 test("interface en anglais (cookie de langue)", async ({ page, context }) => {
