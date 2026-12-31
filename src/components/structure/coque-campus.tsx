@@ -12,8 +12,11 @@ import { estActif, navigationCampus, navigationPlateforme } from "@/navigation/n
 import type { RoleCampus, RolePlateforme } from "@/session/moi"
 import { cn } from "@/lib/utils"
 
-/** `sigle` et `verifiee` viendront du module institutions (M3) ; sans eux, libellés génériques. */
-export type InstitutionAffichee = { nom: string; sigle?: string; verifiee?: boolean }
+/**
+ * Institution lue dans le module institutions (M3) ; sans `sigle` ni `verifiee`, libellés
+ * génériques. `nonReliee` : pas encore d'organisation Kernel, un bandeau le dit.
+ */
+export type InstitutionAffichee = { nom: string; sigle?: string; verifiee?: boolean; nonReliee?: boolean }
 export type UtilisateurAffiche = { nom: string; initiales: string; detail?: string }
 
 /**
@@ -69,6 +72,11 @@ export function CoqueCampus({ institution, utilisateur, roles, rolesPlateforme =
           <Lock className="size-3.5 shrink-0" aria-hidden />
           <span className="mx-auto w-full max-w-7xl">{institution.sigle ? c.espacePrive(institution.sigle) : c.espacePriveGenerique}</span>
         </p>
+        {institution.nonReliee && (
+          <div role="status" className="border-b border-line bg-ochre/10 px-4 py-2 text-sm sm:px-6">
+            <p className="mx-auto w-full max-w-7xl"><strong className="font-semibold">{c.nonRelie}</strong> {c.nonRelieDetail}</p>
+          </div>
+        )}
       </header>
 
       <div className="mx-auto flex w-full max-w-7xl flex-1 gap-8 px-4 pb-24 pt-6 sm:px-6 lg:pb-10">

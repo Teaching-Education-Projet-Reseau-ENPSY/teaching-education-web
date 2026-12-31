@@ -3,7 +3,8 @@ import { appelApi } from "@/api/serveur";
 
 /**
  * GET /api/institutions/{id} (contrat institutions.yaml, M3). Un administrateur reçoit le dossier
- * complet (avec organisationKernelId) ; les autres membres, le résumé (nom, code, badge).
+ * complet ; les autres membres, le résumé (nom, code, badge). Les deux portent organisationKernelId
+ * (null tant que l'organisation Kernel n'est pas créée).
  */
 export const InstitutionVue = z.object({
   nom: z.string(),

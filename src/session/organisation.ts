@@ -4,18 +4,20 @@ import { institution } from "@/features/comptes/api-institutions";
 import { listWorkContexts, switchWorkContext, type SsoTokens } from "@/kernel/server/yowauth-sso";
 import { COOKIE_ACCES, COOKIE_RENOUVELLEMENT, COOKIE_TENANT, optionsCookie } from "./cookies";
 import { deconnexionKernel, jetonsSso } from "./jetons";
-import { choixDuContexte, configSso, contexteDeLInstitution } from "./sso";
+import { choixDuContexte, configSso, contexteDeLInstitution, organisationReliee } from "./sso";
 
 /**
  * Résultat du passage de la session dans l'organisation Kernel d'un campus :
  *   change     : nouveaux jetons (switch-context), l'ancien jeton de renouvellement est révoqué ;
  *   inchange   : la session est déjà dans cette organisation ;
  *   mfa        : le Kernel demande un second facteur, à prouver sur YowAuth (prompt=select_account) ;
+ *   nonRelie   : l'institution n'a pas encore d'organisation Kernel : aucun appel au Kernel, la
+ *                session reste telle quelle (le campus l'affiche) ;
  *   impossible : organisation introuvable, non abonnée à l'application, ou Kernel injoignable.
  */
 export type Changement =
   | { etat: "change"; session: Omit<SsoTokens, "userId"> }
-  | { etat: "inchange" | "mfa" | "impossible" };
+  | { etat: "inchange" | "mfa" | "nonRelie" | "impossible" };
 
 /** Session en cours : jeton d'accès, jeton de renouvellement et tenant. */
 export type SessionCourante = { acces: string; renouvellement: string | null; tenant: string | null };
@@ -30,11 +32,9 @@ export async function changementOrganisation(institutionId: string, courante: Se
   try {
     // Tenant de la session (venu de YowAuth), à défaut celui de l'application : sans lui, TENANT_REQUIRED.
     const config = { ...configSso(), tenantId: courante.tenant || process.env.KERNEL_TENANT_ID || undefined };
-    const [cible, contextes] = await Promise.all([
-      institution(institutionId, courante.acces),
-      listWorkContexts(config, courante.acces)
-    ]);
-    const contexte = contexteDeLInstitution(contextes, cible);
+    const cible = await institution(institutionId, courante.acces);
+    if (!organisationReliee(cible)) return { etat: "nonRelie" };
+    const contexte = contexteDeLInstitution(await listWorkContexts(config, courante.acces), cible);
     if (!contexte) return { etat: "impossible" };
     if (contexte.current) return { etat: "inchange" };
     const session = await switchWorkContext(config, courante.acces, choixDuContexte(contexte));
