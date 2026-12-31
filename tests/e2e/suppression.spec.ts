@@ -63,6 +63,13 @@ test("avant de confirmer, l'utilisateur lit que son compte Yowyob ne pourra plus
     "Votre compte Yowyob ne pourra plus être utilisé sur Teaching/Education : pour revenir, vous devrez créer un nouveau compte Yowyob.");
 });
 
+test("la suppression concerne Teaching/Education ; le compte Yowyob se ferme sur sa propre page", async ({ page }) => {
+  await ouvrirProfil(page, "awa@exemple.cm");
+  const panneau = page.getByRole("region", { name: "Supprimer mon compte" });
+  await expect(panneau).toContainText("Cette suppression concerne vos données sur Teaching/Education. Votre compte Yowyob, lui, reste ouvert : pour le fermer, rendez-vous sur la page Sécurité de mon compte Yowyob");
+  await expect(panneau.getByRole("link", { name: /Sécurité de mon compte Yowyob/ })).toHaveAttribute("href", "http://localhost:9103/compte");
+});
+
 test("page d'aide publique : la suppression est définitive, il faut un nouveau compte Yowyob pour revenir", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("contentinfo").getByRole("link", { name: "Aide" }).click();

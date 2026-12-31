@@ -31,6 +31,9 @@ export const comptes: Dictionnaire["comptes"] = {
     aideNonVerifie: "Verify your address on YowAuth the next time you sign in, to receive your invoices and documents.",
     securite: "Security",
     securiteYowauth: "Your password, two-factor authentication and the verification of your address are managed on YowAuth, Yowyob's sign-in service. Teaching/Education never sees them.",
+    compteYowyob: "My Yowyob account security",
+    compteYowyobDetail: "Open sessions, passkeys, devices, connected applications, export and closure of your Yowyob account.",
+    nouvelOnglet: "(opens in a new tab)",
     erreurs: {
       indisponible: "The service is not responding. Try again in a moment."
     }
@@ -50,6 +53,7 @@ export const comptes: Dictionnaire["comptes"] = {
   suppression: {
     titre: "Delete my account",
     description: "Deletion is permanent and cannot be undone.",
+    perimetre: "This deletion covers your data on Teaching/Education. Your Yowyob account itself stays open: to close it, go to the page",
     consequences: [
       "You lose access to the courses you bought and to your progress.",
       "Your orders, invoices and certificates are kept, without your personal data.",

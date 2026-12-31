@@ -66,6 +66,19 @@ test("archive expirée entre l'affichage et le clic : retour au profil avec un m
   await expect(page.getByRole("region", { name: "Mes données" }).getByText("Expirée", { exact: true })).toBeVisible();
 });
 
+test("lien d'archive vers une autre origine que TE_API_URL : rien n'est téléchargé", async ({ page }) => {
+  const panneau = await ouvrirProfil(page);
+  await panneau.getByRole("button", { name: "Exporter mes données" }).click();
+  const lien = panneau.getByRole("link", { name: /Télécharger/ });
+  await expect(lien).toBeVisible({ timeout: 10_000 });
+  // L'API a construit l'adresse avec un en-tête Host trafiqué : même service, autre origine.
+  await modifierExport("u-public", { origineLien: "http://127.0.0.1:9102" });
+
+  await lien.click();
+  await expect(page).toHaveURL(/\/compte\?export=indisponible#mes-donnees$/);
+  expect((await journal()).journal.some(e => e.service === "api" && e.chemin.includes("/archive?"))).toBe(false);
+});
+
 test("préparation en échec : pas de lien, on peut redemander", async ({ page }) => {
   const panneau = await ouvrirProfil(page);
   await panneau.getByRole("button", { name: "Exporter mes données" }).click();

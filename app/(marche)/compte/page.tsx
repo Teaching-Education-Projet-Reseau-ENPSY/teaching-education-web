@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect, unstable_rethrow } from "next/navigation";
-import { CircleAlert, CircleCheck, Clock, Download, Hourglass, KeyRound, TimerOff } from "lucide-react";
+import { CircleAlert, CircleCheck, Clock, Download, ExternalLink, Hourglass, KeyRound, TimerOff } from "lucide-react";
 import { EnTetePage, Panneau, TitrePanneau } from "@/components/commun/elements";
 import { Pastille } from "@/components/commun/statut";
 import { CONFIRMATION_SUPPRESSION, lireCompte, listerExports, type CompteReponse, type ExportReponse } from "@/features/comptes/api-comptes";
@@ -10,6 +10,7 @@ import { lireRefusExport, tailleLisible } from "@/features/comptes/regles";
 import { FormulaireSuppression } from "@/features/comptes/suppression";
 import { langueCourante, traductions } from "@/i18n/serveur";
 import { ErreurKernel } from "@/kernel/server/kernelServeur";
+import { adresseCompteYowyob } from "@/session/compte-yowyob";
 import { profilCourant, type Profil } from "@/session/profil";
 
 export const metadata: Metadata = { title: "Mon profil", robots: { index: false } };
@@ -63,6 +64,13 @@ export default async function PageProfil({ searchParams }: { searchParams: Promi
   const langue = await langueCourante();
   const formatDate = new Intl.DateTimeFormat(langue === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "long", year: "numeric" });
   const formatHeure = new Intl.DateTimeFormat(langue === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const compteYowyob = adresseCompteYowyob();
+  // Lien vers la page « Mon compte » de Yowyob, ouverte dans un nouvel onglet.
+  const lienYowyob = (classe: string) => compteYowyob && (
+    <a href={compteYowyob} target="_blank" rel="noopener noreferrer" className={classe}>
+      {p.compteYowyob} <ExternalLink className="size-4" aria-hidden /><span className="sr-only"> {p.nouvelOnglet}</span>
+    </a>
+  );
   const valeur = (v?: string | null) => v?.trim() || <span className="text-ink-2">{p.nonRenseigne}</span>;
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-6">
@@ -86,7 +94,15 @@ export default async function PageProfil({ searchParams }: { searchParams: Promi
       </Panneau>
       <Panneau aria-labelledby="titre-securite">
         <TitrePanneau id="titre-securite">{p.securite}</TitrePanneau>
-        <p className="flex gap-3 text-sm text-ink-2"><KeyRound className="mt-0.5 size-5 shrink-0 text-indigo" aria-hidden /> {p.securiteYowauth}</p>
+        <div className="space-y-3">
+          <p className="flex gap-3 text-sm text-ink-2"><KeyRound className="mt-0.5 size-5 shrink-0 text-indigo" aria-hidden /> {p.securiteYowauth}</p>
+          {compteYowyob && (
+            <div className="space-y-1 pl-8">
+              {lienYowyob("inline-flex items-center gap-1.5 text-sm font-semibold text-indigo underline-offset-4 hover:underline")}
+              <p className="text-xs text-ink-2">{p.compteYowyobDetail}</p>
+            </div>
+          )}
+        </div>
       </Panneau>
       {compte && (
         <Panneau id="mes-donnees" aria-labelledby="titre-export">
@@ -147,6 +163,11 @@ export default async function PageProfil({ searchParams }: { searchParams: Promi
           ) : (
             <div className="space-y-4">
               <p className="text-sm text-ink-2">{s.description}</p>
+              {compteYowyob && (
+                <p className="text-sm text-ink-2">
+                  {s.perimetre} {lienYowyob("inline-flex items-center gap-1 font-semibold text-indigo underline underline-offset-4")}.
+                </p>
+              )}
               <ul className="list-disc space-y-1 pl-5 text-sm text-ink-2">{s.consequences.map(c => <li key={c}>{c}</li>)}</ul>
               <FormulaireSuppression motConfirmation={CONFIRMATION_SUPPRESSION} />
             </div>

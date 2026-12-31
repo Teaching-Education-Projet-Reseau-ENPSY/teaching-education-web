@@ -92,11 +92,18 @@ export function identifiantExportValide(valeur: unknown): valeur is string {
   return typeof valeur === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(valeur);
 }
 
-/** Lien de téléchargement délivré par l'API : http(s) seulement. */
-export function lienTelechargementSur(url: string): URL | null {
+/**
+ * Lien de téléchargement délivré par l'API : accepté seulement s'il pointe vers l'origine de
+ * TE_API_URL (même schéma, hôte et port), sans identifiants. L'API construit l'adresse à partir de
+ * l'en-tête Host : un Host trafiqué ne doit pas faire télécharger le serveur web ailleurs.
+ */
+export function lienTelechargementSur(url: string, origineApi: string): URL | null {
   try {
     const u = new URL(url);
-    return u.protocol === "http:" || u.protocol === "https:" ? u : null;
+    const api = new URL(origineApi);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+    if (u.username || u.password) return null;
+    return u.origin === api.origin ? u : null;
   } catch {
     return null;
   }
