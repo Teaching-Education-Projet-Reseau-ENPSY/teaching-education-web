@@ -6,5 +6,6 @@ import { commun } from "./commun";
 import { comptes } from "./comptes";
 import { plateforme } from "./plateforme";
 import { structure } from "./structure";
+import { verification } from "./verification";
 
-export const en: Dictionnaire = { commun, structure, accueil, comptes, campus, catalogue, plateforme };
+export const en: Dictionnaire = { commun, structure, accueil, comptes, campus, catalogue, plateforme, verification };

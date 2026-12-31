@@ -19,6 +19,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import http from "node:http";
 import fs from "node:fs";
+import { certificationInitiale, routeVerification } from "./faux-certification.mjs";
 
 const CONTRAT = JSON.parse(fs.readFileSync(new URL("./contrat-kernel-auth.json", import.meta.url), "utf8")).endpoints;
 export const INSTITUTION_1 = "11111111-aaaa-4aaa-8aaa-000000000001";
@@ -86,6 +87,7 @@ const orgCourante = new Map();
 const jeton = (sub, duree) => `${b64({ alg: "none" })}.${b64({ sub, email: EMAILS[sub] ?? `${sub}@exemple.cm`, preferredUsername: sub, tenantId: "t", organizationId: orgCourante.get(sub) ?? null, exp: Math.floor(Date.now() / 1000) + duree })}.sig`;
 const contenuJeton = req => { try { return JSON.parse(Buffer.from((req.headers.authorization ?? "").split(".")[1] ?? "", "base64url").toString()); } catch { return {}; } };
 const lireBrut = req => new Promise(r => { let d = ""; req.on("data", c => (d += c)); req.on("end", () => r(d)); });
+const lireCorps = async req => enJson(await lireBrut(req));
 const enJson = brut => { try { return brut ? JSON.parse(brut) : {}; } catch { return {}; } };
 const json = (res, code, corps) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(corps)); };
 const ok = (res, data) => json(res, 200, { success: true, data });
@@ -182,7 +184,7 @@ http.createServer(async (req, res) => {
   // Panne simulée de l'API : toute lecture (GET) dont le chemin commence par un de ces préfixes répond 503.
   if (chemin === "/_test/pannes") { pannes = corps.prefixes ?? []; return json(res, 200, {}); }
   if (chemin === "/_test/contextes") { contextesTest.mfa = corps.mfa ?? []; contextesTest.nonEligibles = corps.nonEligibles ?? []; contextesTest.nonRelies = corps.nonRelies ?? []; return json(res, 200, {}); }
-  if (chemin === "/_test/reinitialiser") { pannes = []; contextesTest.mfa = []; contextesTest.nonEligibles = []; contextesTest.nonRelies = []; orgCourante.clear(); exportsDonnees.clear(); journal.length = 0; violations.length = 0; dureeJeton = 3600; codes.clear(); comptesFermes.clear(); consentementsInitiaux(); ressourcesInitiales(); classesInitiales(); programmesInitiaux(); return json(res, 200, {}); }
+  if (chemin === "/_test/reinitialiser") { pannes = []; contextesTest.mfa = []; contextesTest.nonEligibles = []; contextesTest.nonRelies = []; orgCourante.clear(); exportsDonnees.clear(); journal.length = 0; violations.length = 0; dureeJeton = 3600; codes.clear(); comptesFermes.clear(); consentementsInitiaux(); ressourcesInitiales(); classesInitiales(); programmesInitiaux(); certificationInitiale(); return json(res, 200, {}); }
 
   journal.push({ service: "kernel", chemin, cleApi: req.headers["x-api-key"] ?? null, tenant: req.headers["x-tenant-id"] ?? null });
   if (chemin === "/oauth2/token" && req.method === "POST") return echangerCode(req, res, brut);
@@ -585,6 +587,7 @@ http.createServer(async (req, res) => {
   }
   if (req.url.startsWith("/api/public/")) {
     const erreurPublique = (status, code, message) => json(res, status, { success: false, status, error: code, code, message, timestamp: new Date().toISOString() });
+    if (await routeVerification(req, res, { json, erreur: erreurPublique, violations, lireCorps })) return;
     return void routePublique(req, res, erreurPublique);
   }
   let sub = null;
