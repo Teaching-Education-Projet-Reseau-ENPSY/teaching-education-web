@@ -16,6 +16,8 @@ export const structure = {
     piedCredits: "Teaching/Education, projet académique ENSPY, cours de réseaux."
   },
   campus: {
+    nonRelie: "Ce campus n'est pas encore relié à Yowyob",
+    nonRelieDetail: "Vos classes et ressources restent accessibles. Les services Yowyob (paiements, fichiers partagés) le seront dès que votre institution sera reliée.",
     navigation: "Navigation du campus",
     monCampus: "Votre campus",
     espacePriveGenerique: "Espace privé de votre institution : son contenu n'est visible que par ses membres et n'apparaît jamais dans le catalogue public.",

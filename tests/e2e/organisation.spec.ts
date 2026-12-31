@@ -93,3 +93,23 @@ test("un seul campus et second facteur exigé : YowAuth le demande, puis arrivé
   await expect(page).toHaveURL("/campus");
   expect((await journal()).journal.filter(e => e.service === "portail")).toHaveLength(2);
 });
+
+test("campus pas encore relié à Yowyob : aucun appel au Kernel, la session reste, un bandeau le dit", async ({ page }) => {
+  await contextes({ nonRelies: [ENSP] });
+  await page.goto("/connexion");
+  await seConnecter(page, "multi@exemple.cm");
+  await page.getByRole("button", { name: "Entrer" }).nth(1).click();
+  await expect(page).toHaveURL("/institution");
+  await expect(page.getByRole("status").filter({ hasText: "Ce campus n'est pas encore relié à Yowyob" })).toBeVisible();
+  const kernel = (await journal()).journal.filter(e => e.service === "kernel").map(e => e.chemin);
+  expect(kernel.filter(c => c.includes("contexts") || c.includes("switch-context"))).toEqual([]);
+});
+
+test("campus relié : nom et sigle de l'institution dans la coque, sans bandeau", async ({ page }) => {
+  await page.goto("/connexion");
+  await seConnecter(page, "campus@exemple.cm");
+  await expect(page).toHaveURL("/campus");
+  await expect(page.getByText("Institut Supérieur de Logistique").first()).toBeVisible();
+  await expect(page.getByText("Espace privé de l'ISL", { exact: false })).toBeVisible();
+  await expect(page.getByText("Ce campus n'est pas encore relié à Yowyob")).toHaveCount(0);
+});

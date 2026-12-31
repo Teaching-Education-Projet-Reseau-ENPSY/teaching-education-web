@@ -13,7 +13,8 @@ export async function etatCompte(sub: string, code: "COMPTE_SUPPRIME" | "COMPTE_
   await fetch(`${KERNEL}/_test/etat-compte`, { method: "POST", body: JSON.stringify({ sub, code }) });
 }
 /** Contexte Kernel simulé : second facteur exigé ou organisation non abonnée à l'application. */
-export async function contextes(reglages: { mfa?: string[]; nonEligibles?: string[] }) {
+/** `nonRelies` : institutions (identifiants) dont l'organisation Kernel n'est pas encore créée. */
+export async function contextes(reglages: { mfa?: string[]; nonEligibles?: string[]; nonRelies?: string[] }) {
   await fetch(`${KERNEL}/_test/contextes`, { method: "POST", body: JSON.stringify(reglages) });
 }
 /** Panne simulée de notre API : les lectures (GET) sous ces préfixes répondent 503. */

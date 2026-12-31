@@ -111,19 +111,25 @@ export function erreurSsoSure(valeur: unknown): ErreurSso | null {
 // ----- Changement d'organisation (guide SSO : nouveaux jetons, jamais un simple en-tête)
 
 /**
- * Organisation Kernel d'une institution. M3 crée l'organisation avec le code de l'institution
- * (OrganisationKernelAdapter) ; l'identifiant n'est donné qu'aux administrateurs.
+ * Organisation Kernel d'une institution (organisationKernelId de GET /api/institutions/{id}, donné
+ * à tous ses membres). Jamais le code : le Kernel permet de le modifier, et rien ne le garantit
+ * unique dans le tenant partagé (décision M1, revue de la PR #16).
  */
-export type CibleOrganisation = { organisationKernelId?: string | null; code?: string | null };
+export type CibleOrganisation = { organisationKernelId?: string | null };
+
+/** Identifiant de l'organisation Kernel, ou null si l'institution n'y est pas encore reliée. */
+export function organisationReliee(cible: CibleOrganisation): string | null {
+  return cible.organisationKernelId?.trim() || null;
+}
 
 /**
- * Contexte Kernel où travailler pour cette institution : même identifiant d'organisation, sinon
- * même code (casse ignorée). Null si aucun, ou si l'organisation n'ouvre pas notre application.
+ * Contexte Kernel où travailler pour cette institution : même identifiant d'organisation. Null si
+ * l'institution n'est pas reliée, si aucun contexte ne correspond, ou si l'organisation n'ouvre pas
+ * notre application.
  */
 export function contexteDeLInstitution(contextes: readonly WorkContext[], cible: CibleOrganisation): WorkContext | null {
-  const code = cible.code?.trim().toLowerCase();
-  const trouve = (cible.organisationKernelId ? contextes.find(c => c.organizationId === cible.organisationKernelId) : undefined)
-    ?? (code ? contextes.find(c => c.organizationCode?.trim().toLowerCase() === code) : undefined);
+  const id = organisationReliee(cible);
+  const trouve = id ? contextes.find(c => c.organizationId === id) : undefined;
   return trouve && trouve.eligible ? trouve : null;
 }
 
