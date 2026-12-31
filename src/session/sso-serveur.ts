@@ -1,9 +1,10 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { verifierConsentement } from "@/features/comptes/consentement";
 import { destinationApresConnexion } from "@/features/comptes/regles";
 import { appelApi } from "@/api/serveur";
 import { startLogin, type SsoTokens } from "@/kernel/server/yowauth-sso";
-import { COOKIE_ACCES, COOKIE_INSTITUTION, COOKIE_RENOUVELLEMENT, COOKIE_TENANT, optionsCookie } from "./cookies";
+import { COOKIE_INSTITUTION, COOKIE_RENOUVELLEMENT, COOKIE_TENANT, optionsCookie, poserAcces } from "./cookies";
 import { motifFermeture, pageFermeture } from "./fermeture";
 import { deconnexionKernel, jetonsSso } from "./jetons";
 import { Moi } from "./moi";
@@ -56,7 +57,8 @@ export async function ouvrirSession(tokens: SsoTokens, suite: string | null, ins
   }
 
   const reponse = redirectionLocale(destination.chemin);
-  reponse.cookies.set(COOKIE_ACCES, jetons.acces, optionsCookie(jetons.accesExpireDans));
+  // Morceaux d'une session précédente effacés s'ils ne servent plus (jeton plus court).
+  poserAcces(reponse.cookies, jetons.acces, jetons.accesExpireDans, await cookies());
   if (jetons.renouvellement) {
     reponse.cookies.set(COOKIE_RENOUVELLEMENT, jetons.renouvellement, optionsCookie(jetons.renouvellementExpireDans));
   } else {

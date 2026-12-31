@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { appelApi } from "@/api/serveur";
-import { COOKIE_ACCES, COOKIE_INSTITUTION } from "./cookies";
+import { COOKIE_INSTITUTION, lireAcces } from "./cookies";
 import { contenuJeton } from "./jetons";
 import { Moi, type RoleCampus } from "./moi";
 
@@ -10,7 +10,7 @@ import { Moi, type RoleCampus } from "./moi";
 export type Identite = { nom: string; email: string | null; initiales: string };
 
 export async function identiteCourante(): Promise<Identite | null> {
-  const jeton = (await cookies()).get(COOKIE_ACCES)?.value;
+  const jeton = lireAcces(await cookies());
   const c = jeton ? contenuJeton(jeton) : null;
   if (!c) return null;
   const email = typeof c.email === "string" ? c.email : null;

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { urlApi } from "./config";
 import { lireErreur } from "./erreurs";
-import { COOKIE_ACCES, COOKIE_INSTITUTION } from "@/session/cookies";
+import { COOKIE_INSTITUTION, lireAcces } from "@/session/cookies";
 import { cheminFermeture, motifFermeture } from "@/session/fermeture";
 
 /**
@@ -34,7 +34,7 @@ export async function appelApi<T>(chemin: string, options: {
   anonyme?: boolean;
 }): Promise<T> {
   const magasin = await cookies();
-  const jeton = options.anonyme ? undefined : options.jeton ?? magasin.get(COOKIE_ACCES)?.value;
+  const jeton = options.anonyme ? undefined : options.jeton ?? lireAcces(magasin);
   const entetes = new Headers({ Accept: "application/json" });
   if (jeton) entetes.set("Authorization", `Bearer ${jeton}`);
   if (options.institution && !options.anonyme) {

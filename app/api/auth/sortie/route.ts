@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { appelApi } from "@/api/serveur";
-import { COOKIE_ACCES, COOKIE_RENOUVELLEMENT, COOKIE_TENANT, COOKIES_SESSION } from "@/session/cookies";
+import { COOKIE_RENOUVELLEMENT, COOKIE_TENANT, cookiesSession, lireAcces } from "@/session/cookies";
 import { motifFermeture, motifSur, pageFermeture } from "@/session/fermeture";
 import { deconnexionKernel } from "@/session/jetons";
 import { Moi } from "@/session/moi";
@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(requete: NextRequest) {
   const motif = motifSur(requete.nextUrl.searchParams.get("motif"));
-  const acces = requete.cookies.get(COOKIE_ACCES)?.value;
+  const acces = lireAcces(requete.cookies);
   if (!motif || !acces) return redirectionLocale("/");
 
   try {
@@ -34,6 +34,6 @@ export async function GET(requete: NextRequest) {
   const renouvellement = requete.cookies.get(COOKIE_RENOUVELLEMENT)?.value;
   if (renouvellement) await deconnexionKernel(acces, renouvellement, requete.cookies.get(COOKIE_TENANT)?.value);
   const reponse = redirectionLocale(adresseSortie(pageFermeture(motif)));
-  for (const nom of COOKIES_SESSION) reponse.cookies.delete(nom);
+  for (const nom of cookiesSession(requete.cookies)) reponse.cookies.delete(nom);
   return reponse;
 }

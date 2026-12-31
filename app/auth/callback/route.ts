@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { handleCallback, SsoError, type SsoTokens } from "@/kernel/server/yowauth-sso";
-import { COOKIE_ACCES } from "@/session/cookies";
+import { lireAcces } from "@/session/cookies";
 import { COOKIE_SSO, configSso, erreurSso, lireAttente } from "@/session/sso";
 import { ouvrirSession, redirectionLocale } from "@/session/sso-serveur";
 
@@ -17,7 +17,7 @@ export async function GET(requete: NextRequest) {
   const parametres = requete.nextUrl.searchParams;
 
   // Rechargement de cette page après une connexion réussie : la session existe déjà.
-  if (!attente && requete.cookies.get(COOKIE_ACCES)?.value) return sansAttente(redirectionLocale("/"));
+  if (!attente && lireAcces(requete.cookies)) return sansAttente(redirectionLocale("/"));
 
   let tokens: SsoTokens;
   try {

@@ -25,7 +25,7 @@ test("autre campus : nouveaux jetons dans l'organisation de ce campus, agence du
   await expect(page).toHaveURL("/institution");
   expect((await changements()).map(e => e.parametres)).toEqual([{ organizationId: "org-ensp", agencyId: "org-ensp-siege" }]);
   // L'ancienne session (organisation de la connexion) est révoquée.
-  expect((await journal()).journal.filter(e => e.chemin === "logout").map(e => e.parametres?.refreshToken)).toEqual(["rt-u-multi"]);
+  expect((await journal()).journal.filter(e => e.chemin === "logout").map(e => e.parametres?.refreshToken)).toEqual([expect.stringMatching(/^rt-u-multi!\d+$/)]);
   // Les appels suivants à notre API portent le nouveau jeton et l'institution choisie.
   expect(await page.evaluate(async () => (await fetch("/api/te/api/moi")).status)).toBe(200);
   expect((await journal()).journal.filter(e => e.service === "api").at(-1)).toMatchObject({ institution: ENSP, organisation: "org-ensp" });
