@@ -1,4 +1,5 @@
 import { redirect, unstable_rethrow } from "next/navigation";
+import { urlApi } from "@/api/config";
 import { ErreurAppelApi } from "@/api/erreurs";
 import { lienExport } from "@/features/comptes/api-comptes";
 import { identifiantExportValide, lienTelechargementSur, refusExport, type RefusExport } from "@/features/comptes/regles";
@@ -21,7 +22,9 @@ export async function GET(_requete: Request, { params }: Contexte) {
 
   let url: URL | null;
   try {
-    url = lienTelechargementSur((await lienExport(exportId)).url);
+    const lien = (await lienExport(exportId)).url;
+    url = lienTelechargementSur(lien, urlApi());
+    if (!url) console.warn("Lien d'archive refusé : il ne pointe pas vers l'origine de TE_API_URL.");
   } catch (e) {
     // Compte supprimé ou suspendu : appelApi redirige vers la fermeture de session.
     unstable_rethrow(e);

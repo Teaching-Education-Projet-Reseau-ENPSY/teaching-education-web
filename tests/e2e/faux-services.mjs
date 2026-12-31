@@ -624,7 +624,7 @@ http.createServer(async (req, res) => {
       if (e.etat === "ECHEC") return erreurApi(409, "EXPORT_ECHEC", "Échec.");
       if (e.etat === "EXPIRE") return erreurApi(410, "EXPORT_EXPIRE", "Expirée.");
       const expire = Math.floor(Date.now() / 1000) + 900;
-      return json(res, 200, { url: `http://localhost:9102/api/public/comptes/exports/${e.id}/archive?expire=${expire}&signature=sig-${e.id}`, expireLe: new Date(expire * 1000).toISOString() });
+      return json(res, 200, { url: `${e.origineLien ?? "http://localhost:9102"}/api/public/comptes/exports/${e.id}/archive?expire=${expire}&signature=sig-${e.id}`, expireLe: new Date(expire * 1000).toISOString() });
     }
     if (req.url === "/api/comptes/moi/suppression" && req.method === "POST") {
       const corps = enJson(await lireBrut(req));

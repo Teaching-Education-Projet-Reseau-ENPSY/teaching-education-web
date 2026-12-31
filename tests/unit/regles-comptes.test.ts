@@ -91,11 +91,14 @@ describe("export des données (CU02, étapes 3-4)", () => {
     expect(identifiantExportValide("0f8fad5b-d9cb-469f-a165-70867728950e")).toBe(true);
     for (const v of ["", "abc", "../moi", "0f8fad5b-d9cb-469f-a165-70867728950e/../x", null, 1]) expect(identifiantExportValide(v)).toBe(false);
   });
-  it("n'accepte qu'un lien http(s)", () => {
-    expect(lienTelechargementSur("https://api.exemple.cm/a?b=1")?.hostname).toBe("api.exemple.cm");
-    expect(lienTelechargementSur("http://localhost:8080/a")).not.toBeNull();
-    expect(lienTelechargementSur("file:///etc/passwd")).toBeNull();
-    expect(lienTelechargementSur("/relatif")).toBeNull();
+  it("n'accepte qu'un lien vers l'origine de TE_API_URL", () => {
+    const api = "https://api.exemple.cm";
+    expect(lienTelechargementSur("https://api.exemple.cm/a?b=1", api)?.pathname).toBe("/a");
+    expect(lienTelechargementSur("http://localhost:8080/a", "http://localhost:8080")).not.toBeNull();
+    expect(lienTelechargementSur("https://API.exemple.cm:443/a", api)).not.toBeNull();
+    for (const autre of ["https://pirate.exemple.cm/a", "http://api.exemple.cm/a", "https://api.exemple.cm:8443/a", "https://api.exemple.cm.pirate.cm/a",
+      "https://moi:secret@api.exemple.cm/a", "file:///etc/passwd", "/relatif"]) expect(lienTelechargementSur(autre, api), autre).toBeNull();
+    expect(lienTelechargementSur("https://api.exemple.cm/a", "pas une adresse")).toBeNull();
   });
   it("affiche une taille lisible", () => {
     expect(tailleLisible(512, "fr")).toBe("512 o");

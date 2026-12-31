@@ -40,6 +40,22 @@ test("sécurité : aucun formulaire de mot de passe, renvoi vers YowAuth", async
   await expect(page.locator('input[type="password"]')).toHaveCount(0);
 });
 
+test("sécurité : lien vers la page « Mon compte » de Yowyob, dans un nouvel onglet", async ({ page }) => {
+  await ouvrirProfil(page);
+  const lien = page.getByRole("region", { name: "Sécurité" }).getByRole("link", { name: /Sécurité de mon compte Yowyob/ });
+  await expect(lien).toHaveAttribute("href", "http://localhost:9103/compte"); // YOWAUTH_URL des tests + /compte
+  await expect(lien).toHaveAttribute("target", "_blank");
+  await expect(lien).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(lien).toHaveAccessibleName("Sécurité de mon compte Yowyob (s'ouvre dans un nouvel onglet)");
+});
+
+test("en anglais : « My Yowyob account security »", async ({ page, context }) => {
+  await ouvrirProfil(page);
+  await context.addCookies([{ name: "te-langue", value: "en", url: "http://localhost:3107" }]);
+  await page.reload();
+  await expect(page.getByRole("link", { name: "My Yowyob account security (opens in a new tab)" }).first()).toHaveAttribute("href", "http://localhost:9103/compte");
+});
+
 test("compte campus : adresse vérifiée et identifiant affiché", async ({ page }) => {
   await ouvrirProfil(page, "campus@exemple.cm");
   await expect(page.getByText("Adresse vérifiée")).toBeVisible();

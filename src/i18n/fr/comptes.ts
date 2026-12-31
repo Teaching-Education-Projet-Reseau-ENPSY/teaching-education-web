@@ -29,6 +29,9 @@ export const comptes = {
     aideNonVerifie: "Vérifiez votre adresse sur YowAuth, à votre prochaine connexion, pour recevoir vos factures et documents.",
     securite: "Sécurité",
     securiteYowauth: "Votre mot de passe, la double authentification et la vérification de votre adresse se gèrent sur YowAuth, le service de connexion de Yowyob. Teaching/Education ne les voit jamais.",
+    compteYowyob: "Sécurité de mon compte Yowyob",
+    compteYowyobDetail: "Sessions ouvertes, clés d'accès, appareils, applications connectées, export et fermeture du compte Yowyob.",
+    nouvelOnglet: "(s'ouvre dans un nouvel onglet)",
     erreurs: {
       indisponible: "Le service ne répond pas. Réessayez dans un instant."
     }
@@ -48,6 +51,7 @@ export const comptes = {
   suppression: {
     titre: "Supprimer mon compte",
     description: "La suppression est définitive et ne peut pas être annulée.",
+    perimetre: "Cette suppression concerne vos données sur Teaching/Education. Votre compte Yowyob, lui, reste ouvert : pour le fermer, rendez-vous sur la page",
     consequences: [
       "Vous perdez l'accès à vos formations achetées et à votre progression.",
       "Vos commandes, factures et certificats sont conservés, sans vos données personnelles.",
