@@ -13,15 +13,15 @@ export function FormulaireVerification({ code }: { code?: string }) {
   const [etat, action, enCours] = useActionState<EtatRecherche, FormData>(chercherDocument, undefined)
   return (
     <form action={action} className="space-y-3" noValidate>
-      <label className="block space-y-1 text-sm font-semibold">
-        {v.champCode}
-        <Input key={etat?.saisi ?? code} name="code" required maxLength={60} autoComplete="off" autoCapitalize="characters" spellCheck={false}
-          defaultValue={etat?.saisi ?? code ?? ""} placeholder="ABCD-EFGH-IJKL-MNOP-QRST" className="h-12 font-mono uppercase"
+      <label htmlFor="code" className="block text-sm font-semibold">{v.champCode}</label>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Input id="code" key={etat?.saisi ?? code} name="code" required maxLength={60} autoComplete="off" autoCapitalize="characters" spellCheck={false}
+          defaultValue={etat?.saisi ?? code ?? ""} placeholder="ABCD-EFGH-IJKL-MNOP-QRST" className="h-13 flex-1 bg-surface px-4 font-heading text-lg tracking-wide uppercase placeholder:text-ink-2 placeholder:tracking-normal md:text-lg"
           aria-invalid={etat ? true : undefined} aria-describedby="aide-code" />
-        <span id="aide-code" className="block text-xs font-normal text-ink-2">{v.aideCode}</span>
-      </label>
+        <Button type="submit" disabled={enCours} className="h-13 px-6 text-base">{enCours ? v.verificationEnCours : v.verifier}</Button>
+      </div>
+      <p id="aide-code" className="text-sm text-ink-2">{v.aideCode}</p>
       {etat && <p role="alert" className="text-sm text-hibiscus">{v.formatInvalide}</p>}
-      <Button type="submit" disabled={enCours} className="h-11">{enCours ? v.verificationEnCours : v.verifier}</Button>
     </form>
   )
 }
