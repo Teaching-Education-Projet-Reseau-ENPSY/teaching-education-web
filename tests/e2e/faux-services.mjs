@@ -19,6 +19,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import http from "node:http";
 import fs from "node:fs";
+import { coursInitiaux, routeCours, routeFichierKernel } from "./faux-cours.mjs";
 import { certificationInitiale, routeVerification } from "./faux-certification.mjs";
 
 const CONTRAT = JSON.parse(fs.readFileSync(new URL("./contrat-kernel-auth.json", import.meta.url), "utf8")).endpoints;
@@ -171,6 +172,7 @@ function routeContextes(req, res, chemin, corps) {
 
 // ------------------------------------------------------------------ faux Kernel
 http.createServer(async (req, res) => {
+  if (await routeFichierKernel(req, res, { json, violations, journal, client: CLIENT })) return;
   const brut = await lireBrut(req);
   const corps = enJson(brut);
   const chemin = req.url.split("?")[0];
@@ -184,7 +186,7 @@ http.createServer(async (req, res) => {
   // Panne simulée de l'API : toute lecture (GET) dont le chemin commence par un de ces préfixes répond 503.
   if (chemin === "/_test/pannes") { pannes = corps.prefixes ?? []; return json(res, 200, {}); }
   if (chemin === "/_test/contextes") { contextesTest.mfa = corps.mfa ?? []; contextesTest.nonEligibles = corps.nonEligibles ?? []; contextesTest.nonRelies = corps.nonRelies ?? []; return json(res, 200, {}); }
-  if (chemin === "/_test/reinitialiser") { pannes = []; contextesTest.mfa = []; contextesTest.nonEligibles = []; contextesTest.nonRelies = []; orgCourante.clear(); exportsDonnees.clear(); journal.length = 0; violations.length = 0; dureeJeton = 3600; codes.clear(); comptesFermes.clear(); consentementsInitiaux(); ressourcesInitiales(); classesInitiales(); programmesInitiaux(); certificationInitiale(); return json(res, 200, {}); }
+  if (chemin === "/_test/reinitialiser") { pannes = []; contextesTest.mfa = []; contextesTest.nonEligibles = []; contextesTest.nonRelies = []; orgCourante.clear(); exportsDonnees.clear(); journal.length = 0; violations.length = 0; dureeJeton = 3600; codes.clear(); comptesFermes.clear(); consentementsInitiaux(); ressourcesInitiales(); classesInitiales(); programmesInitiaux(); certificationInitiale(); coursInitiaux(); return json(res, 200, {}); }
 
   journal.push({ service: "kernel", chemin, cleApi: req.headers["x-api-key"] ?? null, tenant: req.headers["x-tenant-id"] ?? null });
   if (chemin === "/oauth2/token" && req.method === "POST") return echangerCode(req, res, brut);
@@ -661,6 +663,7 @@ http.createServer(async (req, res) => {
       return json(res, 201, c);
     }
   }
+  if (await routeCours(req, res, { sub, json, erreur: erreurApi, violations, lireCorps })) return;
   if (req.url.startsWith("/api/campus/")) {
     // Contrat campus.yaml (M4) : institution obligatoire, filtrage par membre comme ClasseVirtuelleService.
     const institution = req.headers["x-institution-id"];
