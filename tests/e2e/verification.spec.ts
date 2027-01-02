@@ -21,6 +21,7 @@ test("depuis l'accueil : saisir le code, lire le résultat, télécharger l'orig
   await expect(resultat).toContainText("14,25 / 20 (seuil de réussite : 12 / 20)");
   await expect(resultat).toContainText("Document intact");
   await expect(page.getByRole("article", { name: "Aperçu du document délivré" })).toContainText("Esther Ngo");
+  await expect(page.getByRole("img", { name: "QR code qui ouvre la page de vérification de ce document" })).toBeVisible();
 
   const telechargement = page.waitForEvent("download");
   await page.getByRole("link", { name: "Télécharger l'original (PDF)" }).click();

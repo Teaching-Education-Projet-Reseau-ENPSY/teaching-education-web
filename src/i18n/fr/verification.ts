@@ -39,6 +39,7 @@ export const verification = {
   apercu: {
     titre: "Aperçu du document délivré",
     aide: "Présentation simplifiée : seul le PDF d'origine fait foi.",
+    qrCode: "QR code qui ouvre la page de vérification de ce document",
     delivreA: "délivré à",
     pourLaFormation: "pour la formation"
   },

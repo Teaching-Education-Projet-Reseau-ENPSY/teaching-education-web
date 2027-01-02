@@ -41,6 +41,7 @@ export const verification: Dictionnaire["verification"] = {
   apercu: {
     titre: "Preview of the issued document",
     aide: "Simplified view: only the original PDF is authoritative.",
+    qrCode: "QR code that opens the verification page of this document",
     delivreA: "issued to",
     pourLaFormation: "for the course"
   },

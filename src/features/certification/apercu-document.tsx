@@ -1,12 +1,12 @@
 import { MotifNdop } from "@/components/marque/motif-ndop";
 import type { Dictionnaire } from "@/i18n/dictionnaires";
 import type { TypeDocument } from "./api-verification";
+import { QrVerification } from "./qr-verification";
 import { codeLisible } from "./regles";
 
 /**
  * Aperçu d'un document délivré, avec le liseré ndop des documents d'institution (maquette, « Certificat »).
- * Sans QR code : le PDF délivré n'en porte pas. L'émetteur est montré par son identifiant tant que
- * l'API ne donne pas son nom.
+ * L'émetteur est montré par son identifiant tant que l'API ne donne pas son nom.
  */
 export function ApercuDocument({ d, t, formatDate }: {
   d: { code: string; type: TypeDocument; titulaireNom: string; formation: string; mention?: string; emisLe: string; institutionId: string };
@@ -29,9 +29,10 @@ export function ApercuDocument({ d, t, formatDate }: {
           </div>
           <p className="text-sm text-ink-2">{t.delivreLe} {formatDate(d.emisLe)}{d.mention && <span className="block">{d.mention}</span>}</p>
         </div>
-        <div className="sm:text-center">
+        <div className="flex flex-col items-start gap-2 sm:items-center">
+          <QrVerification code={codeLisible(d.code.replace(/-/g, ""))} titre={t.apercu.qrCode} />
           <p className="text-xs text-ink-2">{t.champCode}</p>
-          <p className="mt-1 font-heading text-sm font-semibold tracking-wide tabular">{codeLisible(d.code.replace(/-/g, ""))}</p>
+          <p className="font-heading text-sm font-semibold tracking-wide tabular">{codeLisible(d.code.replace(/-/g, ""))}</p>
         </div>
       </div>
     </article>
