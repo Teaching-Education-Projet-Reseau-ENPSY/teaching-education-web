@@ -15,9 +15,11 @@ export function useSaisie<K extends string>(noms: readonly K[]) {
 }
 
 /** Bouton à deux temps : l'action ne part qu'après « Confirmer » ; « Annuler » revient en arrière. */
-export function AvecConfirmation({ libelle, question, confirmer, enCoursLibelle, action, enCours, refus, variante = "outline" }: {
+export function AvecConfirmation({ libelle, question, confirmer, enCoursLibelle, action, enCours, refus, variante = "outline", icone: Icone }: {
   libelle: string; question: string; confirmer: string; enCoursLibelle: string
-  action: () => void; enCours: boolean; refus?: string; variante?: "outline" | "destructive"
+  action: () => void; enCours: boolean; refus?: string; variante?: "default" | "outline" | "destructive"
+  /** Bouton réduit à une icône ; `libelle` devient son nom accessible. */
+  icone?: React.ElementType
 }) {
   const { t } = useTraduction()
   const [ouvert, setOuvert] = useState(false)
@@ -34,7 +36,9 @@ export function AvecConfirmation({ libelle, question, confirmer, enCoursLibelle,
           </div>
         </div>
       ) : (
-        <Button type="button" variant={variante} onClick={() => setOuvert(true)}>{libelle}</Button>
+        Icone
+          ? <Button type="button" variant="ghost" size="icon-lg" aria-label={libelle} onClick={() => setOuvert(true)}><Icone aria-hidden /></Button>
+          : <Button type="button" variant={variante} onClick={() => setOuvert(true)}>{libelle}</Button>
       )}
       {refus && <p role="alert" className="text-sm text-hibiscus">{refus}</p>}
     </div>

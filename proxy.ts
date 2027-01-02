@@ -47,6 +47,7 @@ export async function proxy(requete: NextRequest) {
 }
 
 export const config = {
-  // Tout sauf les ressources statiques.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml)$).*)"]
+  // Tout sauf les ressources statiques et le téléversement (le proxy garderait le fichier en mémoire et
+  // le couperait à 10 Mo ; la route vérifie elle-même le jeton).
+  matcher: ["/((?!api/fichiers$|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml)$).*)"]
 };
