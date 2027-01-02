@@ -13,13 +13,14 @@ test("depuis l'accueil : saisir le code, lire le résultat, télécharger l'orig
   await page.getByLabel("Code de vérification").fill("aaaabbbb ccccddddeeee");
   await page.getByRole("button", { name: "Vérifier" }).click();
   await expect(page).toHaveURL(`/verifier/${VALIDE}`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Certificat de réussite");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Document authentique et valide");
   const resultat = page.getByRole("region", { name: "Résultat de la vérification" });
-  await expect(resultat).toContainText("Document authentique et valide");
+  await expect(resultat).toContainText("Certificat de réussite");
   await expect(resultat).toContainText("Esther Ngo");
   await expect(resultat).toContainText("Nom déclaré par l'institution qui délivre.");
   await expect(resultat).toContainText("14,25 / 20 (seuil de réussite : 12 / 20)");
   await expect(resultat).toContainText("Document intact");
+  await expect(page.getByRole("article", { name: "Aperçu du document délivré" })).toContainText("Esther Ngo");
 
   const telechargement = page.waitForEvent("download");
   await page.getByRole("link", { name: "Télécharger l'original (PDF)" }).click();
@@ -41,6 +42,7 @@ test("révoqué : statut et date, sans donnée personnelle ni PDF", async ({ pag
   await expect(resultat).toContainText("Document révoqué");
   await expect(resultat).toContainText("15 décembre 2026");
   await expect(page.getByText("Paul Essomba")).toHaveCount(0);
+  await expect(page.getByRole("article")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Télécharger l'original (PDF)" })).toHaveCount(0);
   await page.goto("/verifier/RRRR-RRRR-RRRR-RRRR-RRRR/pdf"); // adresse tapée à la main
   await expect(page).toHaveURL("/verifier/RRRR-RRRR-RRRR-RRRR-RRRR");
@@ -52,6 +54,7 @@ test("émetteur suspendu depuis, et document altéré", async ({ page }) => {
   await expect(page.getByText("À la date de délivrance : Institution vérifiée.")).toBeVisible();
   await page.goto("/verifier/ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ");
   await expect(page.getByText("Contenu altéré")).toBeVisible();
+  await expect(page.getByRole("article")).toHaveCount(0);
 });
 
 test("code incomplet, puis code inconnu", async ({ page }) => {

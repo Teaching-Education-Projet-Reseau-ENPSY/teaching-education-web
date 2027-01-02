@@ -1,6 +1,6 @@
 export const verification = {
-  titre: "Vérifier un document",
-  description: "Contrôlez l'authenticité d'une attestation ou d'un certificat délivré sur la plateforme. Aucun compte n'est nécessaire.",
+  titre: "Vérifier une attestation ou un certificat",
+  description: "Saisissez le code imprimé au bas du document, ou ouvrez l'adresse de vérification qui l'accompagne. Aucun compte n'est nécessaire.",
   champCode: "Code de vérification",
   aideCode: "20 lettres et chiffres imprimés au bas du document. Les tirets et les espaces ne comptent pas.",
   formatInvalide: "Ce code n'est pas complet : il compte 20 caractères, des lettres de A à Z et des chiffres de 2 à 7.",
@@ -19,6 +19,9 @@ export const verification = {
     emetteurRevoque: { titre: "Valide, émetteur révoqué depuis", detail: "Le document est authentique. L'institution qui l'a délivré n'est plus habilitée à en délivrer." },
     revoque: { titre: "Document révoqué", detail: "L'institution a annulé ce document : il n'a plus de valeur." }
   },
+  document: "Document",
+  statut: "Statut du document",
+  etats: { VALIDE: "Valide", REVOQUE: "Révoqué" },
   titulaire: "Titulaire",
   nomDeclare: "Nom déclaré par l'institution qui délivre.",
   formation: "Formation",
@@ -28,10 +31,17 @@ export const verification = {
   delivreLe: "Délivré le",
   revoqueLe: "Révoqué le",
   emetteur: "Institution émettrice",
+  etatEmetteur: "État de l'émetteur",
   etatsEmetteur: { VERIFIEE: "Institution vérifiée", SUSPENDUE: "Institution suspendue", REVOQUEE: "Institution révoquée", INCONNUE: "État inconnu" },
   etatALEmission: (etat: string) => `À la date de délivrance : ${etat}.`,
   integrite: "Contrôle d'intégrité",
-  integrites: { INTACTE: "Document intact", ALTEREE: "Document altéré" },
+  integrites: { INTACTE: "Document intact : le contenu n'a pas été altéré.", ALTEREE: "Document altéré : l'empreinte ne correspond plus." },
+  apercu: {
+    titre: "Aperçu du document délivré",
+    aide: "Présentation simplifiée : seul le PDF d'origine fait foi.",
+    delivreA: "délivré à",
+    pourLaFormation: "pour la formation"
+  },
   telecharger: "Télécharger l'original (PDF)",
   comparer: "Comparer avec le fichier que vous avez reçu",
   champFichier: "Fichier PDF reçu",
